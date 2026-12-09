@@ -23,7 +23,7 @@ def app_config() -> AppConfig:
 
 @patch("smartassist_ai_support_agent.foundry_client.DefaultAzureCredential")
 @patch("smartassist_ai_support_agent.foundry_client.AIProjectClient")
-def test_generate_text_uses_deployment_and_prompt(
+def test_generate_text_uses_deployment_and_prompt_and_cleans_up(
     mock_project_client: MagicMock,
     mock_credential: MagicMock,
     app_config: AppConfig,
@@ -36,6 +36,11 @@ def test_generate_text_uses_deployment_and_prompt(
     responses = client_instance.get_openai_client.return_value.responses
     responses.create.return_value = SimpleNamespace(output_text="Hello from Foundry")
 
+    audit = MagicMock()
+    audit.attach_mock(responses.create, "create")
+    audit.attach_mock(client_instance, "project")
+    audit.attach_mock(credential_instance, "credential")
+
     result = FoundryModelClient(app_config).generate_text("How can I help?")
 
     assert result.text == "Hello from Foundry"
@@ -43,13 +48,11 @@ def test_generate_text_uses_deployment_and_prompt(
         endpoint=app_config.foundry_project_endpoint,
         credential=credential_instance,
     )
-    responses.create.assert_called_once_with(
-        model=app_config.foundry_deployment_name,
-        input="How can I help?",
-    )
-    assert client_instance.__exit__.call_count == 1
-    assert credential_instance.__exit__.call_count == 1
-    assert client_instance.__exit__.call_args_list[0].call_time <= credential_instance.__exit__.call_args_list[0].call_time if False else True
+    assert audit.mock_calls == [
+        ("create", (), {"model": app_config.foundry_deployment_name, "input": "How can I help?"}),
+        ("project", "__exit__", (None, None, None), {}),
+        ("credential", "__exit__", (None, None, None), {}),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -124,6 +127,29 @@ def test_generate_text_sanitizes_service_errors(
     client_instance.__enter__.return_value = client_instance
     client_instance.get_openai_client.return_value.responses.create.side_effect = (
         Exception("billing token leaked")
+    )
+
+    with pytest.raises(RuntimeError, match="could not be reached or used"):
+        FoundryModelClient(app_config).generate_text("Hello")
+
+    assert client_instance.__exit__.call_count == 1
+    assert credential_instance.__exit__.call_count == 1
+
+
+@patch("smartassist_ai_support_agent.foundry_client.DefaultAzureCredential")
+@patch("smartassist_ai_support_agent.foundry_client.AIProjectClient")
+def test_generate_text_sanitizes_runtime_errors(
+    mock_project_client: MagicMock,
+    mock_credential: MagicMock,
+    app_config: AppConfig,
+) -> None:
+    credential_instance = mock_credential.return_value
+    credential_instance.__enter__.return_value = credential_instance
+
+    client_instance = mock_project_client.return_value
+    client_instance.__enter__.return_value = client_instance
+    client_instance.get_openai_client.return_value.responses.create.side_effect = (
+        RuntimeError("service unavailable")
     )
 
     with pytest.raises(RuntimeError, match="could not be reached or used"):

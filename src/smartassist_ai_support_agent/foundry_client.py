@@ -45,8 +45,6 @@ class FoundryModelClient:
         except Exception as exc:
             if isinstance(exc, FoundryConfigurationError):
                 raise
-            if isinstance(exc, RuntimeError):  # pragma: no cover - defensive
-                raise
             raise RuntimeError(
                 "The configured Foundry deployment could not be reached or used."
             ) from exc
