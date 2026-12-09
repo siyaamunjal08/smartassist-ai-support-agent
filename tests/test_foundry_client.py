@@ -48,6 +48,7 @@ def test_generate_text_uses_deployment_and_prompt(
         model=app_config.foundry_deployment_name,
         input="How can I help?",
     )
+    credential_instance.__exit__.assert_called_once()
 
 
 @pytest.mark.parametrize(
@@ -58,7 +59,10 @@ def test_generate_text_uses_deployment_and_prompt(
             SimpleNamespace(
                 output=[
                     SimpleNamespace(
-                        content=[SimpleNamespace(text="Part one"), SimpleNamespace(text="Part two")]
+                        content=[
+                            SimpleNamespace(text="Part one"),
+                            SimpleNamespace(text="Part two"),
+                        ]
                     )
                 ]
             ),
@@ -71,7 +75,9 @@ def test_extract_text_handles_output_shapes(response: object, expected: str) -> 
 
 
 @patch("smartassist_ai_support_agent.foundry_client.DefaultAzureCredential")
-def test_generate_text_rejects_blank_prompt(mock_credential: MagicMock, app_config: AppConfig) -> None:
+def test_generate_text_rejects_blank_prompt(
+    mock_credential: MagicMock, app_config: AppConfig
+) -> None:
     mock_credential.return_value = MagicMock()
 
     client = FoundryModelClient(app_config)
@@ -99,6 +105,8 @@ def test_generate_text_rejects_empty_model_response(
     with pytest.raises(RuntimeError, match="returned no text response"):
         FoundryModelClient(app_config).generate_text("Hello")
 
+    credential_instance.__exit__.assert_called_once()
+
 
 @patch("smartassist_ai_support_agent.foundry_client.DefaultAzureCredential")
 @patch("smartassist_ai_support_agent.foundry_client.AIProjectClient")
@@ -118,6 +126,8 @@ def test_generate_text_sanitizes_service_errors(
 
     with pytest.raises(RuntimeError, match="could not be reached or used"):
         FoundryModelClient(app_config).generate_text("Hello")
+
+    credential_instance.__exit__.assert_called_once()
 
 
 @patch("smartassist_ai_support_agent.foundry_client.DefaultAzureCredential")
