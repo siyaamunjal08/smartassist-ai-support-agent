@@ -34,6 +34,35 @@ A request flows from Streamlit to FastAPI. The backend loads recent conversation
 
 The human queue is local to this demonstration. It does not contact a real support team. The MVP has no customer authentication and should use synthetic data only.
 
+## Quick PowerShell setup
+
+1. Create and activate a virtual environment:
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+2. Install the scaffold and development tools:
+
+```powershell
+python -m pip install --upgrade pip
+pip install -e .[dev]
+```
+
+3. Copy the placeholder environment file and fill in local values:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Set these values in `.env` or your shell before running the app:
+
+- `FOUNDRY_PROJECT_ENDPOINT`
+- `FOUNDRY_DEPLOYMENT_NAME`
+
+Do not commit `.env`, SQLite databases, caches, or virtual environments.
+
 ## Roadmap
 
 | Phase | Outcome | Issues |
