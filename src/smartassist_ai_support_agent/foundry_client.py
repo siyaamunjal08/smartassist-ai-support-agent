@@ -26,14 +26,14 @@ class FoundryModelClient:
 
     def __init__(self, config: AppConfig) -> None:
         self._config = config
-        self._credential = DefaultAzureCredential()
 
     def _project_client(self) -> AIProjectClient:
         try:
-            return AIProjectClient(
-                endpoint=self._config.foundry_project_endpoint,
-                credential=self._credential,
-            )
+            with DefaultAzureCredential() as credential:
+                return AIProjectClient(
+                    endpoint=self._config.foundry_project_endpoint,
+                    credential=credential,
+                )
         except Exception as exc:  # pragma: no cover - SDK-specific failures
             raise FoundryConfigurationError(
                 "Unable to initialize the Azure AI Foundry client. "
