@@ -27,33 +27,26 @@ class FoundryModelClient:
     def __init__(self, config: AppConfig) -> None:
         self._config = config
 
-    def _project_client(self) -> AIProjectClient:
-        try:
-            with DefaultAzureCredential() as credential:
-                return AIProjectClient(
-                    endpoint=self._config.foundry_project_endpoint,
-                    credential=credential,
-                )
-        except Exception as exc:  # pragma: no cover - SDK-specific failures
-            raise FoundryConfigurationError(
-                "Unable to initialize the Azure AI Foundry client. "
-                "Check the project endpoint, sign-in, and role access."
-            ) from exc
-
     def generate_text(self, prompt: str) -> FoundryResponse:
         if not prompt.strip():
             raise ValueError("prompt must not be empty")
 
         try:
-            with self._project_client() as client:
-                responses_client = client.get_openai_client()
-                response = responses_client.responses.create(
-                    model=self._config.foundry_deployment_name,
-                    input=prompt,
-                )
-        except FoundryConfigurationError:
-            raise
-        except Exception as exc:  # pragma: no cover - SDK/network failures
+            with DefaultAzureCredential() as credential:
+                with AIProjectClient(
+                    endpoint=self._config.foundry_project_endpoint,
+                    credential=credential,
+                ) as client:
+                    responses_client = client.get_openai_client()
+                    response = responses_client.responses.create(
+                        model=self._config.foundry_deployment_name,
+                        input=prompt,
+                    )
+        except Exception as exc:
+            if isinstance(exc, FoundryConfigurationError):
+                raise
+            if isinstance(exc, RuntimeError):  # pragma: no cover - defensive
+                raise
             raise RuntimeError(
                 "The configured Foundry deployment could not be reached or used."
             ) from exc
