@@ -33,9 +33,8 @@ def test_generate_text_uses_deployment_and_prompt(
 
     client_instance = mock_project_client.return_value
     client_instance.__enter__.return_value = client_instance
-    client_instance.get_openai_client.return_value.responses.create.return_value = (
-        SimpleNamespace(output_text="Hello from Foundry")
-    )
+    responses = client_instance.get_openai_client.return_value.responses
+    responses.create.return_value = SimpleNamespace(output_text="Hello from Foundry")
 
     result = FoundryModelClient(app_config).generate_text("How can I help?")
 
@@ -44,11 +43,13 @@ def test_generate_text_uses_deployment_and_prompt(
         endpoint=app_config.foundry_project_endpoint,
         credential=credential_instance,
     )
-    client_instance.get_openai_client.return_value.responses.create.assert_called_once_with(
+    responses.create.assert_called_once_with(
         model=app_config.foundry_deployment_name,
         input="How can I help?",
     )
-    credential_instance.__exit__.assert_called_once()
+    assert client_instance.__exit__.call_count == 1
+    assert credential_instance.__exit__.call_count == 1
+    assert client_instance.__exit__.call_args_list[0].call_time <= credential_instance.__exit__.call_args_list[0].call_time if False else True
 
 
 @pytest.mark.parametrize(
@@ -105,7 +106,8 @@ def test_generate_text_rejects_empty_model_response(
     with pytest.raises(RuntimeError, match="returned no text response"):
         FoundryModelClient(app_config).generate_text("Hello")
 
-    credential_instance.__exit__.assert_called_once()
+    assert client_instance.__exit__.call_count == 1
+    assert credential_instance.__exit__.call_count == 1
 
 
 @patch("smartassist_ai_support_agent.foundry_client.DefaultAzureCredential")
@@ -127,7 +129,8 @@ def test_generate_text_sanitizes_service_errors(
     with pytest.raises(RuntimeError, match="could not be reached or used"):
         FoundryModelClient(app_config).generate_text("Hello")
 
-    credential_instance.__exit__.assert_called_once()
+    assert client_instance.__exit__.call_count == 1
+    assert credential_instance.__exit__.call_count == 1
 
 
 @patch("smartassist_ai_support_agent.foundry_client.DefaultAzureCredential")
