@@ -37,7 +37,7 @@ class ApiClient:
             response = self._request(method, path, **kwargs)
             payload = response.json()
             if not isinstance(payload, dict):
-                raise ValueError("JSON response must be an object")
+                raise TypeError("JSON response must be an object")
             return payload
         except requests.HTTPError as exc:
             status = getattr(exc.response, "status_code", None)
@@ -45,7 +45,7 @@ class ApiClient:
             if status == 404:
                 message = "Not found."
             raise ApiClientError(message, status_code=status) from exc
-        except (requests.RequestException, ValueError, TypeError) as exc:
+        except (requests.RequestException, TypeError, ValueError) as exc:
             raise ApiClientError("SmartAssist backend is unavailable.") from exc
 
     def _request(self, method: str, path: str, **kwargs: Any) -> requests.Response:

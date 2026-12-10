@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 
 class ChatMessage(BaseModel):
-    role: "system" | "user" | "assistant"
+    role: Literal["system", "user", "assistant"]
     content: str = Field(min_length=1)
 
 
@@ -64,12 +64,12 @@ class TicketStatusRequest(BaseModel):
 
 class TicketStatusResponse(BaseModel):
     ticket_id: str = Field(min_length=1)
-    status: "open" | "in_progress" | "resolved" | "closed"
+    status: Literal["open", "in_progress", "resolved", "closed"]
 
 
 class TicketStatusSummary(BaseModel):
     ticket_id: str = Field(min_length=1)
-    status: "open" | "in_progress" | "resolved" | "closed"
+    status: Literal["open", "in_progress", "resolved", "closed"]
     summary: str = Field(min_length=1)
 
 
