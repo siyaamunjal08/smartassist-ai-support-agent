@@ -9,9 +9,10 @@ from fastapi.responses import JSONResponse
 from smartassist_ai_support_agent.agent_orchestration import GroundedAgent
 from smartassist_ai_support_agent.config import load_config
 from smartassist_ai_support_agent.foundry_client import FoundryModelClient
-from smartassist_ai_support_agent.knowledge_index import KnowledgeIndexer, KnowledgeRetriever
-from smartassist_ai_support_agent.models import ChatRequest, ChatResponse
+from smartassist_ai_support_agent.knowledge_index import KnowledgeRetriever
+from smartassist_ai_support_agent.models import ChatRequest, ChatResponse, TicketStatusSummary
 from smartassist_ai_support_agent.repositories import ConversationRepository, TicketRepository, UserRepository
+from smartassist_ai_support_agent.repositories.messages import MessageRepository
 from smartassist_ai_support_agent.storage import initialize_database
 
 
@@ -33,32 +34,58 @@ def create_app(
 
     @app.post("/api/v1/chat", response_model=ChatResponse)
     def chat(request: ChatRequest):
-        conversation_id = request.conversation_id or str(uuid.uuid4())
         initialize_database(app.state.sqlite_path)
         conversations = ConversationRepository(app.state.sqlite_path)
         users = UserRepository(app.state.sqlite_path)
-        messages = __import__("smartassist_ai_support_agent.repositories.messages", fromlist=["MessageRepository"]).MessageRepository(app.state.sqlite_path)
+        messages = MessageRepository(app.state.sqlite_path)
+
         if request.conversation_id is None:
-            user_id = _ensure_demo_user(users, app.state.sqlite_path)
-            conversations.create_conversation(user_id, "SmartAssist chat")
+            user_id = _ensure_demo_user(users)
+            conversation_id = conversations.create_conversation(user_id, "SmartAssist chat")
         else:
+            conversation_id = request.conversation_id
             if conversations.get_conversation(conversation_id) is None:
                 raise HTTPException(status_code=404, detail="conversation not found")
+
         history = messages.list_messages(conversation_id)[-6:]
         agent = app.state.agent_factory()
         user_msg = next((m.content for m in request.messages if m.role == "user"), None)
         if user_msg is None:
             raise HTTPException(status_code=422, detail="user message required")
-        result = agent.answer(user_msg, ticket_intent=False, ticket_consent=False)
-        messages.create_message(conversation_id, "user", user_msg, len(history) + 1)
-        messages.create_message(conversation_id, "assistant", result.answer, len(history) + 2)
-        return ChatResponse(answer=result.answer, citations=result.citations, ticket_id=result.ticket_id, escalation_requested=result.escalation_requested)
+        result = agent.answer(
+            user_msg,
+            ticket_intent=request.ticket_intent,
+            ticket_consent=request.ticket_consent,
+            history=history,
+        )
+        sequence_number = (history[-1]["sequence_number"] if history else 0) + 1
+        messages.create_message(conversation_id, "user", user_msg, sequence_number)
+        messages.create_message(conversation_id, "assistant", result.answer, sequence_number + 1)
+        return ChatResponse(
+            conversation_id=conversation_id,
+            answer=result.answer,
+            citations=result.citations,
+            ticket_id=result.ticket_id,
+            escalation_requested=result.escalation_requested,
+        )
+
+    @app.get("/api/v1/tickets/{ticket_id}", response_model=TicketStatusSummary)
+    def get_ticket(ticket_id: str) -> TicketStatusSummary:
+        ticket = TicketRepository(app.state.sqlite_path).get_ticket_status_summary(ticket_id)
+        return TicketStatusSummary.model_validate(ticket)
 
     return app
 
 
-def _ensure_demo_user(users: UserRepository, sqlite_path: str) -> str:
-    return users.create_user("Demo User", "demo@example.test")
+def _ensure_demo_user(users: UserRepository) -> str:
+    try:
+        return users.create_user("Demo User", "demo@example.test")
+    except Exception:
+        with users.connection() as connection:
+            row = connection.execute("SELECT id FROM demo_users WHERE email = ?", ("demo@example.test",)).fetchone()
+            if row:
+                return row["id"]
+        raise
 
 
 def _default_agent_factory(sqlite_path: str):
