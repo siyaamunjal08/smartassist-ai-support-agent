@@ -41,6 +41,7 @@ def test_generate_text_uses_deployment_and_prompt_and_cleans_up(
     audit.attach_mock(credential_instance, "credential")
     audit.attach_mock(mock_project_client, "project_factory")
     audit.attach_mock(client_instance, "project")
+    audit.attach_mock(client_instance.get_openai_client, "get_openai_client")
     audit.attach_mock(responses.create, "create")
 
     result = FoundryModelClient(app_config).generate_text("How can I help?")
@@ -58,6 +59,7 @@ def test_generate_text_uses_deployment_and_prompt_and_cleans_up(
             credential=credential_instance,
         ),
         call.project.__enter__(),
+        call.project.get_openai_client(),
         call.create(model=app_config.foundry_deployment_name, input="How can I help?"),
         call.project.__exit__(None, None, None),
         call.credential.__exit__(None, None, None),
