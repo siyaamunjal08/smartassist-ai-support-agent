@@ -97,7 +97,7 @@ class AgentGroundedResponse(BaseModel):
 
 
 class ChatResponse(BaseModel):
-    conversation_id: str = Field(min_length=1)
+    conversation_id: Optional[str] = None
     answer: str = Field(min_length=1)
     citations: list[Citation] = Field(default_factory=list)
     ticket_id: Optional[str] = None
