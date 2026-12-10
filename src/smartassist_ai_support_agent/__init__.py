@@ -1,4 +1,15 @@
 """SmartAssist AI support agent package."""
 
-__all__ = ["__version__"]
-__version__ = "0.1.0"
+from smartassist_ai_support_agent.knowledge_index import (
+    KnowledgeIndexer,
+    KnowledgePassage,
+    KnowledgeRetriever,
+    RetrievalResult,
+)
+
+__all__ = [
+    "KnowledgeIndexer",
+    "KnowledgePassage",
+    "KnowledgeRetriever",
+    "RetrievalResult",
+]
