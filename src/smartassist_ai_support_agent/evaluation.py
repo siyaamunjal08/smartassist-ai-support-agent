@@ -70,7 +70,14 @@ class EvaluationSuite:
             hit_rate = _retrieval_hit_rate_at_k(retrieved_source_ids, fixture.expected_sources, k)
             coverage = _citation_coverage(citation_source_ids, fixture.expected_sources)
             unsupported_answer = _is_unsupported_answer(result)
-            passed = _pass_fixture(fixture, citation_source_ids, tool_calls, unsupported_answer, citations, getattr(result, "answer", ""))
+            passed = _pass_fixture(
+                fixture,
+                citation_source_ids,
+                tool_calls,
+                unsupported_answer,
+                citations,
+                getattr(result, "answer", ""),
+            )
             results.append(EvaluationResult(name=fixture.name, passed=passed, retrieval_hit_rate_at_k=hit_rate, citation_coverage=coverage, unsupported_answer=unsupported_answer, retrieved_source_ids=retrieved_source_ids, citation_source_ids=citation_source_ids, tool_calls=tool_calls, details={"expected_sources": fixture.expected_sources, "expected_actions": fixture.expected_actions, "answer": getattr(result, "answer", "")}))
         return results
 
@@ -114,7 +121,9 @@ def _citation_coverage(citation_source_ids: tuple[str, ...], expected_sources: t
 def _is_unsupported_answer(result: Any) -> bool:
     answer = str(getattr(result, "answer", "")).lower()
     abstained = bool(getattr(result, "abstained", False))
-    return abstained or "cannot answer" in answer or "not able to answer" in answer or "no evidence" in answer
+    if abstained:
+        return True
+    return "cannot answer" in answer or "not able to answer" in answer or "no evidence" in answer
 
 
 def _pass_fixture(

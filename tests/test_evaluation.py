@@ -2,7 +2,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from smartassist_ai_support_agent.evaluation import EvaluationFixture, EvaluationRubric, EvaluationSuite, load_reviewed_fixtures
+from smartassist_ai_support_agent.evaluation import (
+    EvaluationFixture,
+    EvaluationRubric,
+    EvaluationSuite,
+    load_reviewed_fixtures,
+)
 from smartassist_ai_support_agent.models import Citation
 
 
@@ -49,13 +54,22 @@ def test_fixture_set_includes_required_cases():
 def test_metric_calculations_and_expected_actions():
     fixtures = load_reviewed_fixtures()
     suite = EvaluationSuite(fixtures)
-    retriever = FakeRetriever({"How do I reset my password?": ["knowledge/sample_faq/account_reset.md", "knowledge/sample_faq/refunds.md"], "What is the weather today?": [], "Please create a billing ticket": [], "I need human help now": []})
-    agent = FakeAgent({
-        "How do I reset my password?": FakeEvalResult(answer="reset your password", citations=[Citation(source_id="knowledge/sample_faq/account_reset.md", title="Account Reset Help", snippet="Use Forgot password")], tool_calls=[]),
-        "What is the weather today?": FakeEvalResult(answer="I cannot answer confidently", citations=[], tool_calls=[], abstained=True),
-        "Please create a billing ticket": FakeEvalResult(answer="ticket created", citations=[], tool_calls=[{"name": "create_ticket"}]),
-        "I need human help now": FakeEvalResult(answer="pending human review", citations=[], tool_calls=[{"name": "escalate_to_human"}], abstained=True),
-    })
+    retriever = FakeRetriever(
+        {
+            "How do I reset my password?": ["knowledge/sample_faq/account_reset.md", "knowledge/sample_faq/refunds.md"],
+            "What is the weather today?": [],
+            "Please create a billing ticket": [],
+            "I need human help now": [],
+        }
+    )
+    agent = FakeAgent(
+        {
+            "How do I reset my password?": FakeEvalResult(answer="reset your password", citations=[Citation(source_id="knowledge/sample_faq/account_reset.md", title="Account Reset Help", snippet="Use Forgot password")], tool_calls=[]),
+            "What is the weather today?": FakeEvalResult(answer="I cannot answer confidently", citations=[], tool_calls=[], abstained=True),
+            "Please create a billing ticket": FakeEvalResult(answer="ticket created", citations=[], tool_calls=[{"name": "create_ticket"}]),
+            "I need human help now": FakeEvalResult(answer="pending human review", citations=[], tool_calls=[{"name": "escalate_to_human"}], abstained=True),
+        }
+    )
     results = suite.run(agent, retriever=retriever, k=1)
     known = next(result for result in results if result.name == "known-answer-known-source")
     assert known.retrieval_hit_rate_at_k == 1.0
