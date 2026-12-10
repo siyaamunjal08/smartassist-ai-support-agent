@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import pytest
-+import requests
+import requests
 
 from smartassist_ai_support_agent.models import ChatMessage, ChatRequest
 from smartassist_ai_support_agent.ui_client import ApiClient, ApiClientError
