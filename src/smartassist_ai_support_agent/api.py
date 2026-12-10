@@ -20,7 +20,9 @@ from smartassist_ai_support_agent.repositories import (
     TicketRepository,
     UserRepository,
 )
-from smartassist_ai_support_agent.repositories.escalations import EscalationQueueRepository
+from smartassist_ai_support_agent.repositories.escalations import (
+    EscalationQueueRepository,
+)
 from smartassist_ai_support_agent.repositories.messages import MessageRepository
 from smartassist_ai_support_agent.storage import initialize_database
 
