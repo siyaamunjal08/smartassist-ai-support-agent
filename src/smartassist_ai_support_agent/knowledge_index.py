@@ -10,7 +10,6 @@ from typing import Iterable
 
 from smartassist_ai_support_agent.storage.database import get_connection
 
-_KNOWLEDGE_TABLE = "knowledge_passages"
 _KNOWLEDGE_FTS = "knowledge_passages_fts"
 
 
@@ -82,10 +81,10 @@ class KnowledgeIndexer:
         passages = list(_load_passages(knowledge_dir))
         with get_connection(self._sqlite_path) as connection:
             _ensure_schema(connection)
-            connection.execute(f"DELETE FROM {_KNOWLEDGE_TABLE}")
+            connection.execute(f"DELETE FROM {_KNOWLEDGE_FTS}")
             for passage in passages:
                 connection.execute(
-                    f"INSERT INTO {_KNOWLEDGE_TABLE} (title, source_path, section, passage) VALUES (?, ?, ?, ?)",
+                    f"INSERT INTO {_KNOWLEDGE_FTS} (title, source_path, section, passage) VALUES (?, ?, ?, ?)",
                     (
                         passage.title,
                         passage.source_path,
@@ -99,47 +98,8 @@ class KnowledgeIndexer:
 def _ensure_schema(connection: sqlite3.Connection) -> None:
     connection.execute(
         f"""
-        CREATE TABLE IF NOT EXISTS {_KNOWLEDGE_TABLE} (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            title TEXT NOT NULL,
-            source_path TEXT NOT NULL,
-            section TEXT NOT NULL,
-            passage TEXT NOT NULL,
-            UNIQUE(title, source_path, section, passage)
-        )
-        """
-    )
-    connection.execute(
-        f"""
         CREATE VIRTUAL TABLE IF NOT EXISTS {_KNOWLEDGE_FTS}
-        USING fts5(
-            title,
-            source_path,
-            section,
-            passage,
-            content='{_KNOWLEDGE_TABLE}',
-            content_rowid='id'
-        )
-        """
-    )
-    connection.execute(
-        f"""
-        CREATE TRIGGER IF NOT EXISTS {_KNOWLEDGE_TABLE}_ai
-        AFTER INSERT ON {_KNOWLEDGE_TABLE}
-        BEGIN
-            INSERT INTO {_KNOWLEDGE_FTS}(rowid, title, source_path, section, passage)
-            VALUES (new.id, new.title, new.source_path, new.section, new.passage);
-        END
-        """
-    )
-    connection.execute(
-        f"""
-        CREATE TRIGGER IF NOT EXISTS {_KNOWLEDGE_TABLE}_ad
-        AFTER DELETE ON {_KNOWLEDGE_TABLE}
-        BEGIN
-            INSERT INTO {_KNOWLEDGE_FTS}({_KNOWLEDGE_FTS}, rowid, title, source_path, section, passage)
-            VALUES ('delete', old.id, old.title, old.source_path, old.section, old.passage);
-        END
+        USING fts5(title, source_path, section, passage)
         """
     )
 
