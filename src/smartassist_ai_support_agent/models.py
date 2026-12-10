@@ -26,7 +26,7 @@ class Citation(BaseModel):
 class TicketCreateRequest(BaseModel):
     subject: str = Field(min_length=1)
     description: str = Field(min_length=1)
-    category: str = Field(min_length=1)
+    category: str = Field(default="other", min_length=1)
     demo_user_id: Optional[str] = None
     conversation_id: Optional[str] = None
 
