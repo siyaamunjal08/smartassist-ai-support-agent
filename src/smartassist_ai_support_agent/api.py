@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from typing import Callable
-from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -31,8 +30,10 @@ def create_app(agent_factory: Callable[[], GroundedAgent] | None = None, sqlite_
     async def _http_exc(_: Request, exc: HTTPException):
         return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
-    @app.exception_handler(RuntimeError)
-    async def _runtime_error(_: Request, __: RuntimeError):
+    @app.exception_handler(Exception)
+    async def _generic_error(_: Request, exc: Exception):
+        if isinstance(exc, HTTPException):
+            raise exc
         return JSONResponse(status_code=503, content={"detail": "The service is temporarily unavailable."})
 
     @app.get("/api/v1/health")
@@ -55,36 +56,54 @@ def create_app(agent_factory: Callable[[], GroundedAgent] | None = None, sqlite_
             if conversations.get_conversation(conversation_id) is None:
                 raise HTTPException(status_code=404, detail="conversation not found")
 
-        history = [
-            {"role": row["role"], "content": row["content"]}
-            for row in messages.list_messages(conversation_id)[-6:]
-            if row["role"] in {"user", "assistant"}
-        ]
-        user_msg = next((m.content for m in request.messages if m.role == "user"), None)
-        if user_msg is None:
-            raise HTTPException(status_code=422, detail="user message required")
+        stored_history = messages.list_messages(conversation_id)[-6:]
+        history = [{"role": row["role"], "content": row["content"]} for row in stored_history if row["role"] in {"user", "assistant"}]
+        user_msg = _latest_user_message(request)
 
         agent = app.state.agent_factory()
-        result = agent.answer(
-            user_msg,
-            ticket_intent=request.ticket_intent,
-            ticket_consent=request.ticket_consent,
-            history=history,
-        )
-        sequence_number = (messages.list_messages(conversation_id)[-1]["sequence_number"] if messages.list_messages(conversation_id) else 0) + 1
-        messages.create_message(conversation_id, "user", user_msg, sequence_number)
-        messages.create_message(conversation_id, "assistant", result.answer, sequence_number + 1)
+        try:
+            result = agent.answer(
+                user_msg,
+                ticket_intent=request.ticket_intent,
+                ticket_consent=request.ticket_consent,
+                history=history,
+            )
+        except Exception:
+            raise HTTPException(status_code=503, detail="The service is temporarily unavailable.")
+
+        next_seq = (stored_history[-1]["sequence_number"] if stored_history else 0) + 1
+        messages.create_message(conversation_id, "user", user_msg, next_seq)
+        messages.create_message(conversation_id, "assistant", result.answer, next_seq + 1)
+        escalation_response_id = None
+        escalation_response_status = None
         if result.escalation_requested:
             record = escalation_queue.record_escalation(conversation_id=conversation_id, ticket_id=result.ticket_id, reason="pending human review")
-            return ChatResponse(conversation_id=conversation_id, answer=result.answer, citations=result.citations, ticket_id=result.ticket_id, escalation_requested=True)
-        return ChatResponse(conversation_id=conversation_id, answer=result.answer, citations=result.citations, ticket_id=result.ticket_id, escalation_requested=result.escalation_requested)
+            escalation_response_id = getattr(record, "escalation_id", None)
+            escalation_response_status = getattr(record, "status", None)
+        return ChatResponse(
+            conversation_id=conversation_id,
+            answer=result.answer,
+            citations=result.citations or [],
+            ticket_id=result.ticket_id,
+            escalation_requested=result.escalation_requested,
+        )
 
     @app.get("/api/v1/tickets/{ticket_id}", response_model=TicketStatusSummary)
     def get_ticket(ticket_id: str) -> TicketStatusSummary:
-        ticket = TicketRepository(app.state.sqlite_path).get_ticket_status_summary(ticket_id)
+        try:
+            ticket = TicketRepository(app.state.sqlite_path).get_ticket_status_summary(ticket_id)
+        except ValueError:
+            raise HTTPException(status_code=404, detail="ticket not found")
         return TicketStatusSummary.model_validate(ticket)
 
     return app
+
+
+def _latest_user_message(request: ChatRequest) -> str:
+    for message in reversed(request.messages):
+        if message.role == "user":
+            return message.content
+    raise HTTPException(status_code=422, detail="user message required")
 
 
 def _ensure_demo_user(users: UserRepository) -> str:
