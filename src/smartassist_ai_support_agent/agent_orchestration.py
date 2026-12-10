@@ -47,14 +47,17 @@ class GroundedAgent:
     escalation_queue: EscalationQueueProtocol | None = None
     model: str = ""
 
-    def answer(self, question: str, ticket_intent: bool = False, ticket_consent: bool = False) -> AgentGroundedResponse:
-        return self._run(question, ticket_intent=ticket_intent, ticket_consent=ticket_consent)
+    def answer(
+        self,
+        question: str,
+        ticket_intent: bool = False,
+        ticket_consent: bool = False,
+        history: list[dict[str, Any]] | None = None,
+    ) -> AgentGroundedResponse:
+        return self._run(question, ticket_intent=ticket_intent, ticket_consent=ticket_consent, history=history or [])
 
-    def _run(self, question: str, ticket_intent: bool, ticket_consent: bool) -> AgentGroundedResponse:
-        messages: list[dict[str, Any]] = [
-            {"role": "system", "content": _SYSTEM_PROMPT},
-            {"role": "user", "content": question},
-        ]
+    def _run(self, question: str, ticket_intent: bool, ticket_consent: bool, history: list[dict[str, Any]]) -> AgentGroundedResponse:
+        messages: list[dict[str, Any]] = [{"role": "system", "content": _SYSTEM_PROMPT}, *history, {"role": "user", "content": question}]
         citations: list[Citation] = []
         tool_calls: list[dict[str, Any]] = []
         ticket_id: str | None = None
