@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 
@@ -37,9 +37,11 @@ def test_generate_text_uses_deployment_and_prompt_and_cleans_up(
     responses.create.return_value = SimpleNamespace(output_text="Hello from Foundry")
 
     audit = MagicMock()
-    audit.attach_mock(responses.create, "create")
-    audit.attach_mock(client_instance, "project")
+    audit.attach_mock(mock_credential, "credential_factory")
     audit.attach_mock(credential_instance, "credential")
+    audit.attach_mock(mock_project_client, "project_factory")
+    audit.attach_mock(client_instance, "project")
+    audit.attach_mock(responses.create, "create")
 
     result = FoundryModelClient(app_config).generate_text("How can I help?")
 
@@ -49,9 +51,16 @@ def test_generate_text_uses_deployment_and_prompt_and_cleans_up(
         credential=credential_instance,
     )
     assert audit.mock_calls == [
-        ("create", (), {"model": app_config.foundry_deployment_name, "input": "How can I help?"}),
-        ("project", "__exit__", (None, None, None), {}),
-        ("credential", "__exit__", (None, None, None), {}),
+        call.credential_factory(),
+        call.credential.__enter__(),
+        call.project_factory(
+            endpoint=app_config.foundry_project_endpoint,
+            credential=credential_instance,
+        ),
+        call.project.__enter__(),
+        call.create(model=app_config.foundry_deployment_name, input="How can I help?"),
+        call.project.__exit__(None, None, None),
+        call.credential.__exit__(None, None, None),
     ]
 
 
@@ -169,5 +178,5 @@ def test_project_client_initialization_error_is_sanitized(
     mock_credential.return_value = MagicMock()
     mock_project_client.side_effect = Exception("role assignment failed")
 
-    with pytest.raises(FoundryConfigurationError, match="role access"):
+    with pytest.raises(RuntimeError, match="could not be reached or used"):
         FoundryModelClient(app_config).generate_text("Hello")
