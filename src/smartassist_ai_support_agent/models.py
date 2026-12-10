@@ -26,11 +26,20 @@ class Citation(BaseModel):
 class TicketCreateRequest(BaseModel):
     subject: str = Field(min_length=1)
     description: str = Field(min_length=1)
+    category: str = Field(min_length=1)
+    demo_user_id: Optional[str] = None
+    conversation_id: Optional[str] = None
 
 
 class TicketStatusResponse(BaseModel):
     ticket_id: str = Field(min_length=1)
     status: Literal["open", "in_progress", "resolved", "closed"]
+
+
+class TicketStatusSummary(BaseModel):
+    ticket_id: str = Field(min_length=1)
+    status: Literal["open", "in_progress", "resolved", "closed"]
+    summary: str = Field(min_length=1)
 
 
 class EscalationRequest(BaseModel):
