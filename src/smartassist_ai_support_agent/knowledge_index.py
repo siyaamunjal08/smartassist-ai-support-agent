@@ -11,6 +11,43 @@ from typing import Iterable
 from smartassist_ai_support_agent.storage.database import get_connection
 
 _KNOWLEDGE_FTS = "knowledge_passages_fts"
+_STOP_WORDS = {
+    "about",
+    "after",
+    "again",
+    "all",
+    "and",
+    "are",
+    "could",
+    "does",
+    "for",
+    "from",
+    "have",
+    "how",
+    "into",
+    "more",
+    "not",
+    "of",
+    "on",
+    "or",
+    "our",
+    "please",
+    "that",
+    "the",
+    "their",
+    "there",
+    "this",
+    "today",
+    "what",
+    "when",
+    "where",
+    "which",
+    "who",
+    "why",
+    "with",
+    "would",
+    "your",
+}
 
 
 @dataclass(frozen=True)
@@ -133,5 +170,9 @@ def _load_passages(knowledge_dir: str | Path) -> Iterable[KnowledgePassage]:
 
 
 def _build_query(question: str) -> str:
-    tokens = [token for token in re.findall(r"[A-Za-z0-9]+", question.lower()) if len(token) > 2]
+    tokens = [
+        token
+        for token in re.findall(r"[A-Za-z0-9]+", question.lower())
+        if len(token) > 2 and token not in _STOP_WORDS
+    ]
     return " OR ".join(tokens) if tokens else ""
