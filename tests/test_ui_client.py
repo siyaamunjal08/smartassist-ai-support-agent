@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import pytest
++import requests
 
 from smartassist_ai_support_agent.models import ChatMessage, ChatRequest
 from smartassist_ai_support_agent.ui_client import ApiClient, ApiClientError
@@ -48,14 +49,11 @@ class BrokenSession:
         raise requests.Timeout("timeout secret")
 
 
-import requests
-
-
 def test_post_chat_uses_base_url_and_payload():
     session = FakeSession(FakeResponse({"answer": "ok"}))
     client = ApiClient("http://local", session=session)
     client.post_chat(ChatRequest(messages=[ChatMessage(role="user", content="Hi")]))
-    method, url, timeout, kwargs = session.calls[0]
+    method, url, _timeout, kwargs = session.calls[0]
     assert method == "POST"
     assert url == "http://local/api/v1/chat"
     assert "messages" in kwargs["json"]

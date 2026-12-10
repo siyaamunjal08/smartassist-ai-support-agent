@@ -10,14 +10,25 @@ from smartassist_ai_support_agent.agent_orchestration import GroundedAgent
 from smartassist_ai_support_agent.config import load_config
 from smartassist_ai_support_agent.foundry_client import FoundryModelClient
 from smartassist_ai_support_agent.knowledge_index import KnowledgeRetriever
-from smartassist_ai_support_agent.models import ChatRequest, ChatResponse, TicketStatusSummary
-from smartassist_ai_support_agent.repositories import ConversationRepository, TicketRepository, UserRepository
+from smartassist_ai_support_agent.models import (
+    ChatRequest,
+    ChatResponse,
+    TicketStatusSummary,
+)
+from smartassist_ai_support_agent.repositories import (
+    ConversationRepository,
+    TicketRepository,
+    UserRepository,
+)
 from smartassist_ai_support_agent.repositories.escalations import EscalationQueueRepository
 from smartassist_ai_support_agent.repositories.messages import MessageRepository
 from smartassist_ai_support_agent.storage import initialize_database
 
 
-def create_app(agent_factory: Callable[[], GroundedAgent] | None = None, sqlite_path: str | None = None) -> FastAPI:
+def create_app(
+    agent_factory: Callable[[], GroundedAgent] | None = None,
+    sqlite_path: str | None = None,
+) -> FastAPI:
     app = FastAPI()
     app.state.sqlite_path = sqlite_path or load_config().sqlite_path
     app.state.agent_factory = agent_factory or _default_agent_factory(app.state.sqlite_path)
@@ -55,12 +66,21 @@ def create_app(agent_factory: Callable[[], GroundedAgent] | None = None, sqlite_
                 raise HTTPException(status_code=404, detail="conversation not found")
 
         stored_history = messages.list_messages(conversation_id)[-6:]
-        history = [{"role": row["role"], "content": row["content"]} for row in stored_history if row["role"] in {"user", "assistant"}]
+        history = [
+            {"role": row["role"], "content": row["content"]}
+            for row in stored_history
+            if row["role"] in {"user", "assistant"}
+        ]
         user_msg = _latest_user_message(request)
 
         agent = app.state.agent_factory()
         try:
-            result = agent.answer(user_msg, ticket_intent=request.ticket_intent, ticket_consent=request.ticket_consent, history=history)
+            result = agent.answer(
+                user_msg,
+                ticket_intent=request.ticket_intent,
+                ticket_consent=request.ticket_consent,
+                history=history,
+            )
         except Exception:
             raise HTTPException(status_code=503, detail="The service is temporarily unavailable.")
 
@@ -71,7 +91,11 @@ def create_app(agent_factory: Callable[[], GroundedAgent] | None = None, sqlite_
         escalation_id = result.escalation_id
         escalation_status = result.escalation_status
         if result.escalation_requested:
-            record = escalation_queue.record_escalation(conversation_id=conversation_id, ticket_id=result.ticket_id, reason="pending human review")
+            record = escalation_queue.record_escalation(
+                conversation_id=conversation_id,
+                ticket_id=result.ticket_id,
+                reason="pending human review",
+            )
             escalation_id = getattr(record, "escalation_id", escalation_id)
             escalation_status = getattr(record, "status", escalation_status)
 
@@ -108,7 +132,10 @@ def _ensure_demo_user(users: UserRepository) -> str:
         return users.create_user("Demo User", "demo@example.test")
     except Exception:
         with users.connection() as connection:
-            row = connection.execute("SELECT id FROM demo_users WHERE email = ?", ("demo@example.test",)).fetchone()
+            row = connection.execute(
+                "SELECT id FROM demo_users WHERE email = ?",
+                ("demo@example.test",),
+            ).fetchone()
             if row:
                 return row["id"]
         raise

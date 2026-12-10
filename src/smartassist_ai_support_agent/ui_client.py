@@ -50,7 +50,12 @@ class ApiClient:
 
     def _request(self, method: str, path: str, **kwargs: Any) -> requests.Response:
         try:
-            response = (self.session or requests).request(method, self._url(path), timeout=self.timeout_seconds, **kwargs)
+            response = (self.session or requests).request(
+                method,
+                self._url(path),
+                timeout=self.timeout_seconds,
+                **kwargs,
+            )
             response.raise_for_status()
             return response
         except requests.HTTPError:

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import os
+from dataclasses import dataclass
 
 
 class ConfigurationError(RuntimeError):
@@ -31,9 +31,7 @@ def load_config() -> AppConfig:
         if not value
     ]
     if missing:
-        raise ConfigurationError(
-            "Missing required configuration: " + ", ".join(missing)
-        )
+        raise ConfigurationError("Missing required configuration: " + ", ".join(missing))
 
     return AppConfig(
         foundry_project_endpoint=endpoint,
