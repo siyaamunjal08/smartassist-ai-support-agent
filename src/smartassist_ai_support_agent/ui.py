@@ -43,7 +43,9 @@ def _inject_styles() -> None:
         .panel { border-radius:1rem; padding:1rem; margin-bottom:1rem; }
         .citation-card { border:1px solid #dbe4ff; border-radius:0.9rem; padding:0.8rem 0.9rem; margin-top:0.5rem; background:#f8fbff; }
         .muted { color:#64748b; font-size:0.95rem; }
-        @media (max-width: 700px) {.hero { flex-direction:column; } .hero h1 { font-size:1.65rem; }}
+        .bubble-user { background:#4338ca; color:white; padding:0.9rem 1rem; border-radius:1rem 1rem 0.25rem 1rem; display:inline-block; max-width:85%; }
+        .bubble-assistant { background:white; border:1px solid #dbe4ff; padding:0.9rem 1rem; border-radius:1rem 1rem 1rem 0.25rem; display:inline-block; max-width:85%; }
+        @media (max-width: 700px) {.hero { flex-direction:column; } .hero h1 { font-size:1.65rem; } .bubble-user,.bubble-assistant{max-width:100%;}}
         </style>
         """,
         unsafe_allow_html=True,
@@ -56,8 +58,8 @@ def _ensure_state() -> None:
     st.session_state.setdefault("ticket_intent", False)
     st.session_state.setdefault("ticket_consent", False)
     st.session_state.setdefault("status_query", "")
-    st.session_state.setdefault("escalate_now", False)
     st.session_state.setdefault("escalation_consumed", False)
+    st.session_state.setdefault("escalation_pending", None)
 
 
 def _sidebar(client: ApiClient) -> None:
@@ -82,7 +84,6 @@ def _sidebar(client: ApiClient) -> None:
         if st.button("Check ticket status", use_container_width=True):
             _check_ticket(client)
         if st.button("Ask for human help", use_container_width=True):
-            st.session_state.escalate_now = True
             _ask_for_human_help(client)
         st.caption("Tickets and human-review requests are only sent after you explicitly enable the controls above.")
         st.markdown("</div>", unsafe_allow_html=True)
@@ -105,7 +106,8 @@ def _render_history() -> None:
         return
     for item in st.session_state.messages:
         with st.chat_message(item["role"]):
-            st.markdown(item["content"])
+            bubble = "bubble-user" if item["role"] == "user" else "bubble-assistant"
+            st.markdown(f"<div class='{bubble}'>{item['content']}</div>", unsafe_allow_html=True)
             for citation in item.get("citations", []):
                 with st.expander(f"{citation['title']} — {citation.get('section', '')}"):
                     st.write(citation.get("snippet", ""))
@@ -118,12 +120,7 @@ def _render_history() -> None:
 
 def _submit_message(client: ApiClient, prompt: str) -> None:
     with st.spinner("Sending to SmartAssist…"):
-        request = ChatRequest(
-            conversation_id=st.session_state.conversation_id,
-            messages=[ChatMessage(role="user", content=prompt)],
-            ticket_intent=bool(st.session_state.get("ticket_intent", False)),
-            ticket_consent=bool(st.session_state.get("ticket_consent", False)),
-        )
+        request = ChatRequest(conversation_id=st.session_state.conversation_id, messages=[ChatMessage(role="user", content=prompt)], ticket_intent=bool(st.session_state.get("ticket_intent", False)), ticket_consent=bool(st.session_state.get("ticket_consent", False)))
         try:
             response = client.post_chat(request)
         except ApiClientError:
@@ -146,12 +143,7 @@ def _check_ticket(client: ApiClient) -> None:
         else:
             st.error("Ticket status is temporarily unavailable.")
         return
-    st.session_state.messages.append({
-        "role": "assistant",
-        "content": ticket["summary"],
-        "citations": [],
-        "ticket_id": ticket["ticket_id"],
-    })
+    st.session_state.messages.append({"role": "assistant", "content": ticket["summary"], "citations": [], "ticket_id": ticket["ticket_id"]})
     st.rerun()
 
 
@@ -160,12 +152,7 @@ def _ask_for_human_help(client: ApiClient) -> None:
         st.info("This conversation is already pending human review.")
         return
     prompt = "I need human help with this case."
-    request = ChatRequest(
-        conversation_id=st.session_state.conversation_id,
-        messages=[ChatMessage(role="user", content=prompt)],
-        ticket_intent=False,
-        ticket_consent=False,
-    )
+    request = ChatRequest(conversation_id=st.session_state.conversation_id, messages=[ChatMessage(role="user", content=prompt)], ticket_intent=False, ticket_consent=False)
     try:
         response = client.post_chat(request)
     except ApiClientError:
@@ -173,20 +160,17 @@ def _ask_for_human_help(client: ApiClient) -> None:
         return
     _append_response(prompt, response)
     st.session_state.escalation_consumed = True
+    st.session_state.escalation_pending = {
+        "escalation_id": response.get("escalation_id"),
+        "escalation_status": response.get("escalation_status"),
+    }
     st.rerun()
 
 
 def _append_response(prompt: str, response: dict[str, Any]) -> None:
     st.session_state.conversation_id = response.get("conversation_id") or st.session_state.conversation_id
     st.session_state.messages.append({"role": "user", "content": prompt})
-    st.session_state.messages.append({
-        "role": "assistant",
-        "content": response.get("answer", ""),
-        "citations": response.get("citations", []) or [],
-        "ticket_id": response.get("ticket_id"),
-        "escalation_id": response.get("escalation_id"),
-        "escalation_status": response.get("escalation_status"),
-    })
+    st.session_state.messages.append({"role": "assistant", "content": response.get("answer", ""), "citations": response.get("citations", []) or [], "ticket_id": response.get("ticket_id"), "escalation_id": response.get("escalation_id"), "escalation_status": response.get("escalation_status")})
 
 
 def _api_base_url() -> str:
@@ -199,8 +183,8 @@ def _reset_chat() -> None:
     st.session_state.ticket_intent = False
     st.session_state.ticket_consent = False
     st.session_state.status_query = ""
-    st.session_state.escalate_now = False
     st.session_state.escalation_consumed = False
+    st.session_state.escalation_pending = None
 
 
 if __name__ == "__main__":
