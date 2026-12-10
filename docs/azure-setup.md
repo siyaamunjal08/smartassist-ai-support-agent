@@ -51,11 +51,12 @@ For ordinary app development against an existing deployment, the narrower Foundr
 If you are the project owner or have permission to manage access:
 
 1. Open the Azure portal or the Foundry project access page.
-2. Select the project scope first, then the deployment scope if needed by your organization’s setup.
-3. Add the developer identity or group.
-4. Assign **Foundry User** for code that only calls a pre-deployed model.
-5. Use **Foundry Project Manager** only for administrators who need to manage the project or deployment lifecycle.
-6. Save the role assignment and wait for propagation before testing locally.
+2. Add the developer identity or group at the Foundry resource scope.
+3. Assign **Foundry User** for code that only calls a pre-deployed model.
+4. Use **Foundry Project Manager** only for administrators who need to manage the project or deployment lifecycle.
+5. Save the role assignment and wait for propagation before testing locally.
+
+Role assignment itself requires an identity with sufficient administrative rights, such as **Owner** or **User Access Administrator**, at the target scope.
 
 ## Local verification flow
 

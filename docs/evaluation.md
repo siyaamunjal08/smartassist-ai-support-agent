@@ -91,6 +91,12 @@ These are optional review aids only. They are not ground truth and must not over
 
 ```powershell
 python -m pytest -q
+python -m ruff check .
+```
+
+For a focused check while working on evaluation code, you can also run:
+
+```powershell
 python -m ruff check src/smartassist_ai_support_agent/evaluation.py tests/test_evaluation.py
 ```
 
