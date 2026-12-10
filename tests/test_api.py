@@ -37,6 +37,45 @@ class FailingAgent:
         raise RuntimeError("boom")
 
 
+class FakeFoundryConfig:
+    foundry_project_endpoint = "https://example.test"
+    foundry_deployment_name = "demo-deployment"
+    sqlite_path = "./data/test.db"
+
+
+class FakeFoundryClient:
+    def __init__(self, config):
+        self.config = config
+
+
+class FakeRetriever:
+    def __init__(self, sqlite_path):
+        self.sqlite_path = sqlite_path
+
+
+class FakeTicketRepo:
+    def __init__(self, sqlite_path):
+        self.sqlite_path = sqlite_path
+
+
+class FakeEscalationRepo:
+    def __init__(self, sqlite_path):
+        self.sqlite_path = sqlite_path
+
+
+class FakeGroundedAgent:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+
+class QueueAgent:
+    def __init__(self, result: FakeAgentResult):
+        self.result = result
+
+    def answer(self, question: str, ticket_intent: bool = False, ticket_consent: bool = False, history=None):
+        return self.result
+
+
 def _client(agent, db: str) -> TestClient:
     return TestClient(create_app(agent_factory=lambda: agent, sqlite_path=db))
 
@@ -90,10 +129,8 @@ def test_resume_history_bounds_and_recreation(tmp_path: Path):
 
 def test_ticket_lookup_and_missing_ticket_404(tmp_path: Path):
     db = str(tmp_path / "db.sqlite")
-    client = _client(RecordingAgent(), db)
     initialize_database(db)
-    with client.app.state.sqlite_path and MessageRepository(db):
-        pass
+    client = _client(RecordingAgent(), db)
     assert client.get("/api/v1/tickets/missing").status_code == 404
 
 
@@ -107,6 +144,7 @@ def test_ticket_status_summary_is_safe(tmp_path: Path):
     client = _client(RecordingAgent(), db)
     body = client.get("/api/v1/tickets/t1").json()
     assert body == {"ticket_id": "t1", "status": "open", "summary": "Ticket t1 is currently open."}
+    assert "Internal details" not in body["summary"]
 
 
 def test_intent_consent_propagation_and_default_false(tmp_path: Path):
@@ -121,16 +159,16 @@ def test_intent_consent_propagation_and_default_false(tmp_path: Path):
 
 def test_escalation_persistence_and_response(tmp_path: Path):
     db = str(tmp_path / "db.sqlite")
-    result = FakeAgentResult(answer="pending human review", escalation_requested=True, escalation_id="esc-1", escalation_status="pending_review")
-    client = _client(RecordingAgent(result), db)
+    agent = QueueAgent(FakeAgentResult(answer="pending human review", escalation_requested=True))
+    client = _client(agent, db)
     resp = client.post("/api/v1/chat", json={"messages": [{"role": "user", "content": "Help"}]})
     body = resp.json()
-    assert body["escalation_id"] == "esc-1"
-    assert body["escalation_status"] == "pending_review"
     with EscalationQueueRepository(db).connection() as connection:
         row = connection.execute("SELECT escalation_id, conversation_id, queue_status FROM escalations ORDER BY created_at DESC LIMIT 1").fetchone()
-    assert row["queue_status"] == "pending_review"
-    assert row["escalation_id"] == "esc-1" or body["escalation_id"] == "esc-1"
+    assert body["escalation_requested"] is True
+    assert body["escalation_id"] == row["escalation_id"]
+    assert body["escalation_status"] == row["queue_status"] == "pending_review"
+    assert body["conversation_id"] == row["conversation_id"]
 
 
 def test_model_failure_is_sanitized_503_and_does_not_persist(tmp_path: Path):
@@ -139,31 +177,28 @@ def test_model_failure_is_sanitized_503_and_does_not_persist(tmp_path: Path):
     resp = client.post("/api/v1/chat", json={"messages": [{"role": "user", "content": "Hi"}]})
     assert resp.status_code == 503
     assert "boom" not in resp.text
-    assert not MessageRepository(db).list_messages(next(iter(client.app.state.__dict__.get("_state", {})), "missing")) if False else True
+    with MessageRepository(db).connection() as connection:
+        conversation = connection.execute("SELECT id FROM conversations ORDER BY created_at DESC LIMIT 1").fetchone()
+        messages = connection.execute("SELECT COUNT(*) FROM messages WHERE conversation_id = ?", (conversation["id"],)).fetchone()
+    assert messages[0] == 0
 
 
 def test_production_factory_seam_uses_injected_dependencies_without_azure(monkeypatch, tmp_path: Path):
-    calls = {}
-    class FakeFoundry:
-        def __init__(self, config):
-            calls["config"] = config
-    class FakeRetriever:
-        def __init__(self, sqlite_path):
-            calls["retriever"] = sqlite_path
-    class FakeTicketRepo:
-        def __init__(self, sqlite_path):
-            calls["ticket"] = sqlite_path
-    class FakeEscalationRepo:
-        def __init__(self, sqlite_path):
-            calls["esc"] = sqlite_path
-    class FakeAgentFactory:
-        def __call__(self, *args, **kwargs):
-            return RecordingAgent()
-    monkeypatch.setattr("smartassist_ai_support_agent.api.FoundryModelClient", FakeFoundry)
+    def fake_load_config():
+        return FakeFoundryConfig()
+
+    monkeypatch.setattr("smartassist_ai_support_agent.api.load_config", fake_load_config)
+    monkeypatch.setattr("smartassist_ai_support_agent.api.FoundryModelClient", FakeFoundryClient)
     monkeypatch.setattr("smartassist_ai_support_agent.api.KnowledgeRetriever", FakeRetriever)
     monkeypatch.setattr("smartassist_ai_support_agent.api.TicketRepository", FakeTicketRepo)
     monkeypatch.setattr("smartassist_ai_support_agent.api.EscalationQueueRepository", FakeEscalationRepo)
+    monkeypatch.setattr("smartassist_ai_support_agent.api.GroundedAgent", FakeGroundedAgent)
     from smartassist_ai_support_agent.api import _default_agent_factory
+
     factory = _default_agent_factory(str(tmp_path / "db.sqlite"))
     agent = factory()
-    assert isinstance(agent, RecordingAgent)
+    assert isinstance(agent, FakeGroundedAgent)
+    assert isinstance(agent.kwargs["responses_client"], FakeFoundryClient)
+    assert isinstance(agent.kwargs["retriever"], FakeRetriever)
+    assert isinstance(agent.kwargs["ticket_service"], FakeTicketRepo)
+    assert isinstance(agent.kwargs["escalation_queue"], FakeEscalationRepo)
