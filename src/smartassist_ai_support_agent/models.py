@@ -15,6 +15,8 @@ class ChatMessage(BaseModel):
 class ChatRequest(BaseModel):
     conversation_id: Optional[str] = None
     messages: list[ChatMessage] = Field(min_length=1)
+    ticket_intent: bool = False
+    ticket_consent: bool = False
 
 
 class Citation(BaseModel):
@@ -95,6 +97,7 @@ class AgentGroundedResponse(BaseModel):
 
 
 class ChatResponse(BaseModel):
+    conversation_id: str = Field(min_length=1)
     answer: str = Field(min_length=1)
     citations: list[Citation] = Field(default_factory=list)
     ticket_id: Optional[str] = None
