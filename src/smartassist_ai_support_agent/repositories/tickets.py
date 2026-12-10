@@ -41,7 +41,7 @@ class TicketRepository(SQLiteRepository):
         self,
         subject: str,
         description: str,
-        category: str,
+        category: str = "other",
         demo_user_id: str | None = None,
         conversation_id: str | None = None,
         status: str = "open",
@@ -58,7 +58,14 @@ class TicketRepository(SQLiteRepository):
             demo_user_row = _lookup_user(connection, demo_user_id)
             conversation_row = _lookup_conversation(connection, conversation_id)
             _validate_ownership(demo_user_id, conversation_id, demo_user_row, conversation_row)
-            duplicate = _find_duplicate_ticket(connection, subject, description, category, demo_user_id, conversation_id)
+            duplicate = _find_duplicate_ticket(
+                connection,
+                subject,
+                description,
+                category,
+                demo_user_id,
+                conversation_id,
+            )
             if duplicate is not None:
                 raise DuplicateTicketError(duplicate["id"])
             connection.execute(
