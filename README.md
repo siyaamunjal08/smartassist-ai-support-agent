@@ -1,6 +1,6 @@
 # SmartAssist AI — Intelligent Customer Support Agent
 
-> **Status:** Planning is approved; implementation has not started. This repository records the project design and roadmap. Features will be marked complete only after they are implemented and tested.
+> **Status:** Core workflows including the Streamlit UI, API, grounded chat, tickets, and human escalation are implemented and covered by tests. Remaining roadmap items continue in progress.
 
 SmartAssist AI is an individual student project for building an AI-powered customer support agent with Microsoft Foundry and Azure OpenAI. It is designed as a realistic portfolio project that demonstrates grounded answers, retrieval, tool use, ticket workflows, conversation history, human escalation, and evaluation.
 
@@ -112,4 +112,22 @@ The MVP is a local demonstration with synthetic support data, no authentication,
 
 ## Project status
 
-This repository currently contains the project plan and GitHub work breakdown. The application is not implemented yet.
+Core application workflows are implemented, including the Streamlit UI, chat, tickets, and local human escalation. The remaining roadmap items continue in progress.
+
+## Issue #9 local setup
+
+Run the backend and UI locally with:
+
+```powershell
+$env:SMARTASSIST_API_URL = 'http://127.0.0.1:8000'
+python -m uvicorn smartassist_ai_support_agent.api:create_app --factory --reload
+python -m streamlit run src/smartassist_ai_support_agent/ui.py
+```
+
+Manual checklist:
+- [ ] Start a new chat and confirm the conversation ID is visible and copyable.
+- [ ] Resume an existing conversation by conversation ID.
+- [ ] Ask a question and confirm citations show source title and section.
+- [ ] Check a valid ticket ID and confirm only the safe status summary is shown.
+- [ ] Request human help and confirm the response shows pending human review.
+- [ ] Turn the backend off and confirm the UI shows a friendly offline state.
