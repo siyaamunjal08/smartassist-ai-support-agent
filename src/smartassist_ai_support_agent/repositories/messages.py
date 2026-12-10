@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from smartassist_ai_support_agent.repositories.base import SQLiteRepository
@@ -24,7 +24,7 @@ class MessageRepository(SQLiteRepository):
             raise ValueError(f"Unsupported role: {role}")
 
         message_id = str(uuid4())
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self.connection() as connection:
             conversation_exists = connection.execute(
                 "SELECT 1 FROM conversations WHERE id = ?",

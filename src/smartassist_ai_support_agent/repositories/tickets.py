@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from smartassist_ai_support_agent.repositories.base import SQLiteRepository
@@ -85,7 +85,7 @@ class TicketRepository(SQLiteRepository):
         if status not in _ALLOWED_STATUSES:
             raise ValueError(f"Unsupported ticket status: {status}")
 
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         ticket_id = str(uuid4())
         with self.connection() as connection:
             demo_user_row = _lookup_user(connection, demo_user_id)
@@ -137,7 +137,7 @@ class TicketRepository(SQLiteRepository):
 
     def update_ticket_status(self, ticket_id: str, new_status: str) -> None:
         new_status = _normalize_status(new_status)
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self.connection() as connection:
             row = connection.execute(
                 "SELECT status FROM tickets WHERE id = ?",

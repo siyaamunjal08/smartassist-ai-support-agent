@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from smartassist_ai_support_agent.repositories.base import SQLiteRepository
@@ -22,7 +22,7 @@ class EscalationQueueRecord:
 @dataclass(frozen=True)
 class EscalationQueueRepository(SQLiteRepository):
     def record_escalation(self, conversation_id: str, ticket_id: str | None, reason: str) -> EscalationQueueRecord:
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         escalation_id = str(uuid4())
         with self.connection() as connection:
             row = connection.execute(

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, Protocol
 from uuid import uuid4
 
@@ -12,7 +12,6 @@ from smartassist_ai_support_agent.models import (
     AgentGroundedResponse,
     Citation,
     EscalationRecord,
-    SearchKnowledgePassage,
     SearchKnowledgeRequest,
     SearchKnowledgeResponse,
     TicketStatusRequest,
@@ -32,6 +31,7 @@ class FoundryResponsesProtocol(Protocol):
 
 class TicketServiceProtocol(Protocol):
     def create_ticket(self, **kwargs: Any) -> str: ...
+
     def get_ticket_status_summary(self, ticket_id: str) -> dict[str, str]: ...
 
 
@@ -116,7 +116,7 @@ class GroundedAgent:
 
     def _record_escalation(self, arguments: dict[str, Any], ticket_id: str | None, reason_hint: str) -> dict[str, Any]:
         if self.escalation_queue is None:
-            record = EscalationRecord(escalation_id=str(uuid4()), conversation_id=arguments.get("conversation_id", "unknown"), ticket_id=ticket_id, reason=arguments.get("reason", reason_hint), status="pending_review", created_at=datetime.now(timezone.utc).isoformat())
+            record = EscalationRecord(escalation_id=str(uuid4()), conversation_id=arguments.get("conversation_id", "unknown"), ticket_id=ticket_id, reason=arguments.get("reason", reason_hint), status="pending_review", created_at=datetime.now(UTC).isoformat())
             return record.model_dump()
         return _serialize_record(self.escalation_queue.record_escalation(conversation_id=arguments.get("conversation_id"), ticket_id=ticket_id, reason=arguments.get("reason", reason_hint)))
 
@@ -141,13 +141,13 @@ def _parse_arguments(arguments: Any) -> dict[str, Any]:
     if isinstance(arguments, dict):
         return arguments
     if not isinstance(arguments, str):
-        raise ValueError("Tool arguments must be valid JSON.")
+        raise TypeError("Tool arguments must be valid JSON.")
     try:
         parsed = json.loads(arguments or "{}")
     except json.JSONDecodeError as exc:
         raise ValueError("Tool arguments must be valid JSON.") from exc
     if not isinstance(parsed, dict):
-        raise ValueError("Tool arguments must be a JSON object.")
+        raise TypeError("Tool arguments must be a JSON object.")
     return parsed
 
 

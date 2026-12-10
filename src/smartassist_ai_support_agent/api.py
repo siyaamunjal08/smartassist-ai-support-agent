@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -81,8 +81,8 @@ def create_app(
                 ticket_consent=request.ticket_consent,
                 history=history,
             )
-        except Exception:
-            raise HTTPException(status_code=503, detail="The service is temporarily unavailable.")
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="The service is temporarily unavailable.") from exc
 
         next_seq = (stored_history[-1]["sequence_number"] if stored_history else 0) + 1
         messages.create_message(conversation_id, "user", user_msg, next_seq)
