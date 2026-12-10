@@ -11,18 +11,14 @@ from smartassist_ai_support_agent.ui_client import ApiClient, ApiClientError
 
 def main() -> None:
     st.set_page_config(page_title="SmartAssist", page_icon="💬", layout="wide")
-    st.title("SmartAssist Support")
-    st.caption("Grounded help with citations, tickets, and a local human-review queue.")
-    _sidebar()
+    _inject_styles()
+    st.markdown("<div class='hero'><div><div class='eyebrow'>SmartAssist</div><h1>Customer support that stays grounded.</h1><p>Ask questions, review citations, create tickets only when you explicitly allow it, and request human review when needed.</p></div><div class='status-chip'>Local-first demo</div></div>", unsafe_allow_html=True)
+    _ensure_state()
     client = ApiClient(_api_base_url())
     _status_badge(client)
-    if "conversation_id" not in st.session_state:
-        st.session_state.conversation_id = None
-    if "messages" not in st.session_state:
-        st.session_state.messages = []
+    _sidebar()
     if st.button("New chat / reset", use_container_width=True):
-        st.session_state.conversation_id = None
-        st.session_state.messages = []
+        _reset_chat()
         st.rerun()
     _render_history()
     prompt = st.chat_input("Ask about billing, account access, or product help…")
@@ -30,41 +26,89 @@ def main() -> None:
         _submit_message(client, prompt)
 
 
+def _inject_styles() -> None:
+    st.markdown(
+        """
+        <style>
+        .stApp { background: linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%); }
+        .hero { display:flex; justify-content:space-between; gap:1rem; padding:1.25rem 1.5rem; border:1px solid #dbe4ff; border-radius:1rem; background:rgba(255,255,255,0.85); box-shadow:0 10px 30px rgba(15,23,42,0.06); margin-bottom:1rem; }
+        .hero h1 { font-size:2rem; margin:0.1rem 0 0.35rem; }
+        .hero p { color:#475569; margin:0; max-width:68ch; }
+        .eyebrow { text-transform:uppercase; letter-spacing:0.12em; font-size:0.78rem; color:#4f46e5; font-weight:700; }
+        .status-chip { align-self:flex-start; padding:0.5rem 0.75rem; border-radius:999px; background:#eef2ff; color:#3730a3; font-weight:600; }
+        .panel { background:rgba(255,255,255,0.9); border:1px solid #e2e8f0; border-radius:1rem; box-shadow:0 12px 30px rgba(15,23,42,0.05); padding:1rem; }
+        .citation-card { border:1px solid #dbe4ff; border-radius:0.9rem; padding:0.8rem 0.9rem; margin-top:0.5rem; background:#f8fbff; }
+        .muted { color:#64748b; font-size:0.95rem; }
+        @media (max-width: 700px) {.hero { flex-direction:column; } .hero h1 { font-size:1.65rem; } }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def _ensure_state() -> None:
+    st.session_state.setdefault("conversation_id", None)
+    st.session_state.setdefault("messages", [])
+    st.session_state.setdefault("ticket_intent", False)
+    st.session_state.setdefault("ticket_consent", False)
+    st.session_state.setdefault("status_query", "")
+    st.session_state.setdefault("escalate_now", False)
+
+
 def _sidebar() -> None:
     with st.sidebar:
-        st.header("Session")
+        st.markdown("<div class='panel'>", unsafe_allow_html=True)
+        st.subheader("Conversation")
         st.text_input("Conversation ID", key="conversation_id_input", placeholder="Leave blank for a new chat")
-        if st.button("Resume conversation", use_container_width=True):
+        cols = st.columns(2)
+        if cols[0].button("Resume", use_container_width=True):
             st.session_state.conversation_id = st.session_state.conversation_id_input.strip() or None
             st.rerun()
+        if cols[1].button("Reset", use_container_width=True):
+            _reset_chat()
+            st.rerun()
+        st.caption("Conversation ID is stable in session state and can be copied here.")
         st.divider()
+        st.subheader("Ticket controls")
         st.checkbox("I want a ticket", key="ticket_intent")
         st.checkbox("I consent to creating a ticket", key="ticket_consent")
-        st.button("Ask for human help", key="escalate_now")
+        st.text_input("Look up ticket ID", key="status_query", placeholder="Enter a ticket ID")
+        if st.button("Check ticket status", use_container_width=True):
+            st.session_state.check_ticket = True
+        if st.button("Ask for human help", use_container_width=True):
+            st.session_state.escalate_now = True
+        st.caption("Tickets and human-review requests are only sent after you explicitly enable the controls above.")
+        st.markdown("</div>", unsafe_allow_html=True)
 
 
 def _status_badge(client: ApiClient) -> None:
     try:
         health = client.get_health()
-        st.success(f"Backend online: {health.get('status', 'ok')}")
+        st.success(f"Backend online · {health.get('status', 'ok')}")
     except ApiClientError:
-        st.error("Backend offline. Check the API URL and start the FastAPI service.")
+        st.error("Backend offline. Start the FastAPI service or update SMARTASSIST_API_URL.")
 
 
 def _render_history() -> None:
+    st.markdown("<div class='panel'>", unsafe_allow_html=True)
     if not st.session_state.messages:
-        st.info("Start a chat to see grounded answers, citations, and ticket references here.")
+        st.info("Start a conversation to see grounded answers, citations, tickets, and escalation status.")
+        st.markdown("<div class='muted'>Tip: Use <strong>Resume</strong> with a conversation ID to continue an existing chat.</div>", unsafe_allow_html=True)
+        st.markdown("</div>", unsafe_allow_html=True)
         return
     for item in st.session_state.messages:
         with st.chat_message(item["role"]):
             st.markdown(item["content"])
+            if item.get("citations"):
+                st.markdown("**Sources**")
             for citation in item.get("citations", []):
                 with st.expander(f"{citation['title']} — {citation.get('section', '')}"):
-                    st.write(citation["snippet"])
+                    st.write(citation.get("snippet", ""))
             if item.get("ticket_id"):
                 st.code(item["ticket_id"], language="text")
             if item.get("escalation_id"):
                 st.info(f"Pending human review reference: {item['escalation_id']} ({item.get('escalation_status', 'pending_review')})")
+    st.markdown("</div>", unsafe_allow_html=True)
 
 
 def _submit_message(client: ApiClient, prompt: str) -> None:
@@ -75,8 +119,6 @@ def _submit_message(client: ApiClient, prompt: str) -> None:
             ticket_intent=bool(st.session_state.get("ticket_intent", False)),
             ticket_consent=bool(st.session_state.get("ticket_consent", False)),
         )
-        if st.session_state.get("escalate_now"):
-            request.ticket_intent = False
         try:
             response = client.post_chat(request)
         except ApiClientError:
@@ -87,7 +129,7 @@ def _submit_message(client: ApiClient, prompt: str) -> None:
     st.session_state.messages.append({
         "role": "assistant",
         "content": response.get("answer", ""),
-        "citations": [c for c in response.get("citations", []) or []],
+        "citations": response.get("citations", []) or [],
         "ticket_id": response.get("ticket_id"),
         "escalation_id": response.get("escalation_id"),
         "escalation_status": response.get("escalation_status"),
@@ -97,6 +139,15 @@ def _submit_message(client: ApiClient, prompt: str) -> None:
 
 def _api_base_url() -> str:
     return os.getenv("SMARTASSIST_API_URL", "http://127.0.0.1:8000")
+
+
+def _reset_chat() -> None:
+    st.session_state.conversation_id = None
+    st.session_state.messages = []
+    st.session_state.ticket_intent = False
+    st.session_state.ticket_consent = False
+    st.session_state.status_query = ""
+    st.session_state.escalate_now = False
 
 
 if __name__ == "__main__":
