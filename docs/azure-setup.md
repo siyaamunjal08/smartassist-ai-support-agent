@@ -1,6 +1,6 @@
 # Azure setup for SmartAssist AI
 
-This guide documents the planned Azure configuration for the SmartAssist AI MVP. It is written for a developer working with a pre-deployed model in Microsoft Foundry and uses placeholders only. Do not place secrets, access tokens, or tenant-specific identifiers in this repository.
+This guide documents the Azure configuration for the SmartAssist AI MVP. It is written for a developer working with a pre-deployed model in Microsoft Foundry and uses placeholders only. Do not place secrets, access tokens, or tenant-specific identifiers in this repository.
 
 ## What you need
 
@@ -17,17 +17,14 @@ Set these locally in PowerShell or in an ignored `.env` file:
 ```powershell
 $env:FOUNDRY_PROJECT_ENDPOINT = "https://<your-foundry-project>.services.ai.azure.com/api/projects/<project-name>"
 $env:FOUNDRY_DEPLOYMENT_NAME = "<your-deployment-name>"
+$env:SMARTASSIST_SQLITE_PATH = "./data/smartassist.db"  # optional override
 ```
 
-These names match the application configuration used by the backend adapter and are intentionally generic. Use the endpoint for your Foundry project and the exact deployment name you created in Azure.
+These names match the application configuration used by the backend adapter and configuration loader. `SMARTASSIST_SQLITE_PATH` is optional; if omitted, the app defaults to `./data/smartassist.db`.
 
 ## Authentication approach
 
-The MVP is designed to use local Azure sign-in rather than a hard-coded key.
-
-1. Sign in locally with Azure CLI or another Entra-supported developer flow.
-2. Let `DefaultAzureCredential` pick up the signed-in identity.
-3. Confirm the identity has the right Foundry role assignment for the project.
+The MVP uses local developer sign-in with Azure Identity via `DefaultAzureCredential` in the Foundry model adapter. The code currently constructs the client with this credential and the project endpoint, then uses the configured deployment name when calling the Responses API.
 
 The Microsoft documentation for Foundry authentication and authorization explains the supported identity flows and role assignments:
 

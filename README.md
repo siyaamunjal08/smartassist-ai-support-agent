@@ -43,7 +43,7 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-2. Install the scaffold and development tools:
+2. Install the package and development tools:
 
 ```powershell
 python -m pip install --upgrade pip
@@ -56,12 +56,33 @@ pip install -e .[dev]
 Copy-Item .env.example .env
 ```
 
-Set these values in `.env` or your shell before running the app:
+4. Set the required app settings in your shell or `.env` file:
 
 - `FOUNDRY_PROJECT_ENDPOINT`
 - `FOUNDRY_DEPLOYMENT_NAME`
+- `SMARTASSIST_SQLITE_PATH` (optional; defaults to `./data/smartassist.db`)
+
+5. Sign in to Azure locally with a developer account that has access to the Foundry project.
 
 Do not commit `.env`, SQLite databases, caches, or virtual environments.
+
+## Verify the app locally
+
+Run the repository checks that are documented for contributors:
+
+```powershell
+python -m pytest -q
+python -m ruff check .
+```
+
+If you want to verify the current offline evaluation harness specifically, use:
+
+```powershell
+python -m pytest -q
+python -m ruff check src/smartassist_ai_support_agent/evaluation.py tests/test_evaluation.py
+```
+
+A live Azure model check is optional and should only be run after Azure configuration is in place. Do not claim that a live test passed unless it was actually run in your configured environment.
 
 ## Roadmap
 
@@ -87,28 +108,28 @@ The agent workflow is intentionally visible in Python: the model proposes functi
 
 ## Azure and local configuration
 
-The planned local setup uses a Foundry project with a deployed model, Azure CLI sign-in, and Entra ID credentials. The project endpoint and deployment name will be read from environment variables. The eventual setup guide will provide the PowerShell commands and role requirements. No real credentials belong in this repository; local environment files and database files must remain ignored by Git.
+The planned local setup uses a Foundry project with a deployed model, Azure CLI sign-in, and Entra ID credentials. The project endpoint and deployment name are read from environment variables. See [docs/azure-setup.md](docs/azure-setup.md) for the current role guidance and configuration checklist. No real credentials belong in this repository; local environment files and database files must remain ignored by Git.
 
 ## Cost notes
 
-Local development, Streamlit, FastAPI, and SQLite do not require an always-on Azure database or search service. Azure model requests can incur usage charges. Azure AI Search is deliberately excluded from the MVP so it does not add a search-service bill. Check the live Azure pricing pages and set a budget alert before enabling cloud resources. Azure for Students credits may help eligible students, but service availability and offer terms can change.
+See [docs/costs-and-limitations.md](docs/costs-and-limitations.md) for the current cost and MVP limit notes, including the local-only escalation queue, no-authentication boundary, and pricing links.
 
 ## Evaluation plan
 
-The evaluation set will include representative support questions, expected source documents, and expected tool actions. Checks will cover retrieval hit rate, citation coverage, ticket-tool correctness, answer relevance, factual support, and whether the agent abstains when evidence is missing. Human review remains necessary; a model-generated score alone is not proof of correctness.
+See [docs/evaluation.md](docs/evaluation.md) for the reviewed fixture set, deterministic metrics, and human review rubric.
 
 ## Proposed repository layout
 
 - .github/ — Copilot instructions and CI workflow.
 - docs/ — architecture, Azure setup, evaluation, and project plan.
 - knowledge/sample_faq/ — synthetic support documents.
-- src/smartassist/ — API, agent, retrieval, services, storage, and UI.
+- src/smartassist_ai_support_agent/ — API, agent, retrieval, services, storage, and UI.
 - tests/ — unit, integration, and evaluation tests.
 - .env.example — placeholder configuration only.
 
 ## Limitations and future work
 
-The MVP is a local demonstration with synthetic support data, no authentication, a small SQLite database, and a local human-escalation queue. Future work may add managed search, authentication, hosted deployment, a real support-system integration, and a managed database after the core workflow is working and evaluated.
+The MVP is a local demonstration with synthetic support data, no authentication, a small SQLite database, and a local human-escalation queue. Future work may add managed search, authentication, hosted deployment, a real support-system integration, and a managed database after the core workflow is working and evaluated. See [docs/costs-and-limitations.md](docs/costs-and-limitations.md) for the verified limits.
 
 ## Project status
 
