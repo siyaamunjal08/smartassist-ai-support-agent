@@ -147,6 +147,4 @@ def _pass_fixture(
         return False
     if fixture.expected_sources and not all(source in citation_source_ids for source in fixture.expected_sources):
         return False
-    if not fixture.expected_sources and citations:
-        return False
-    return True
+    return not (not fixture.expected_sources and citations)
