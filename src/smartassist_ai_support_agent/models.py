@@ -47,6 +47,19 @@ class TicketCreateRequest(BaseModel):
     conversation_id: Optional[str] = None
 
 
+class TicketToolRequest(BaseModel):
+    subject: str = Field(min_length=1, max_length=200)
+    description: str = Field(min_length=1, max_length=1000)
+    category: str = Field(default="other", min_length=1)
+    demo_user_id: Optional[str] = None
+    conversation_id: Optional[str] = None
+    consent: bool = Field(default=False)
+
+
+class TicketStatusRequest(BaseModel):
+    ticket_id: str = Field(min_length=1)
+
+
 class TicketStatusResponse(BaseModel):
     ticket_id: str = Field(min_length=1)
     status: Literal["open", "in_progress", "resolved", "closed"]
@@ -58,16 +71,27 @@ class TicketStatusSummary(BaseModel):
     summary: str = Field(min_length=1)
 
 
+class EscalationRequest(BaseModel):
+    conversation_id: str = Field(min_length=1)
+    reason: str = Field(min_length=1)
+
+
+class EscalationRecord(BaseModel):
+    escalation_id: str = Field(min_length=1)
+    conversation_id: str = Field(min_length=1)
+    ticket_id: Optional[str] = None
+    reason: str = Field(min_length=1)
+    status: str = Field(min_length=1)
+    created_at: str = Field(min_length=1)
+
+
 class AgentGroundedResponse(BaseModel):
     answer: str = Field(min_length=1)
     citations: list[Citation] = Field(default_factory=list)
     tool_calls: list[dict[str, Any]] = Field(default_factory=list)
     abstained: bool = False
-
-
-class EscalationRequest(BaseModel):
-    conversation_id: str = Field(min_length=1)
-    reason: str = Field(min_length=1)
+    ticket_id: Optional[str] = None
+    escalation_requested: bool = False
 
 
 class ChatResponse(BaseModel):
