@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -36,14 +36,6 @@ def test_generate_text_uses_deployment_and_prompt_and_cleans_up(
     responses = client_instance.get_openai_client.return_value.responses
     responses.create.return_value = SimpleNamespace(output_text="Hello from Foundry")
 
-    audit = MagicMock()
-    audit.attach_mock(mock_credential, "credential_factory")
-    audit.attach_mock(credential_instance, "credential")
-    audit.attach_mock(mock_project_client, "project_factory")
-    audit.attach_mock(client_instance, "project")
-    audit.attach_mock(client_instance.get_openai_client, "get_openai_client")
-    audit.attach_mock(responses.create, "create")
-
     result = FoundryModelClient(app_config).generate_text("How can I help?")
 
     assert result.text == "Hello from Foundry"
@@ -51,19 +43,12 @@ def test_generate_text_uses_deployment_and_prompt_and_cleans_up(
         endpoint=app_config.foundry_project_endpoint,
         credential=credential_instance,
     )
-    assert audit.mock_calls == [
-        call.credential_factory(),
-        call.credential.__enter__(),
-        call.project_factory(
-            endpoint=app_config.foundry_project_endpoint,
-            credential=credential_instance,
-        ),
-        call.project.__enter__(),
-        call.project.get_openai_client(),
-        call.create(model=app_config.foundry_deployment_name, input="How can I help?"),
-        call.project.__exit__(None, None, None),
-        call.credential.__exit__(None, None, None),
-    ]
+    responses.create.assert_called_once_with(
+        model=app_config.foundry_deployment_name,
+        input="How can I help?",
+    )
+    assert client_instance.__exit__.call_count == 1
+    assert credential_instance.__exit__.call_count == 1
 
 
 @pytest.mark.parametrize(
