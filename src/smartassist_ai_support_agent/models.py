@@ -56,6 +56,10 @@ class TicketToolRequest(BaseModel):
     consent: bool = Field(default=False)
 
 
+class TicketStatusRequest(BaseModel):
+    ticket_id: str = Field(min_length=1)
+
+
 class TicketStatusResponse(BaseModel):
     ticket_id: str = Field(min_length=1)
     status: Literal["open", "in_progress", "resolved", "closed"]
