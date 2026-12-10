@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -19,7 +20,7 @@ _ALLOWED_CATEGORIES = {"technical", "billing", "account", "other"}
 
 
 @dataclass(frozen=True)
-class TicketRecord:
+class TicketRecord(Mapping[str, str | None]):
     id: str
     subject: str
     description: str
@@ -29,6 +30,38 @@ class TicketRecord:
     conversation_id: str | None
     created_at: str
     updated_at: str
+
+    def __getitem__(self, key: str) -> str | None:
+        return getattr(self, key)
+
+    def __iter__(self) -> Iterator[str]:
+        yield from (
+            "id",
+            "subject",
+            "description",
+            "category",
+            "status",
+            "demo_user_id",
+            "conversation_id",
+            "created_at",
+            "updated_at",
+        )
+
+    def __len__(self) -> int:
+        return 9
+
+    def to_dict(self) -> dict[str, str | None]:
+        return {
+            "id": self.id,
+            "subject": self.subject,
+            "description": self.description,
+            "category": self.category,
+            "status": self.status,
+            "demo_user_id": self.demo_user_id,
+            "conversation_id": self.conversation_id,
+            "created_at": self.created_at,
+            "updated_at": self.updated_at,
+        }
 
 
 class DuplicateTicketError(RuntimeError):
