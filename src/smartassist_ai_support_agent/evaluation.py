@@ -12,7 +12,6 @@ The harness is deterministic, local, and credential-free; model-judge scoring is
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, Protocol
 
 from smartassist_ai_support_agent.models import Citation
