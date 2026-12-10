@@ -59,13 +59,19 @@ _SCHEMA_STATEMENTS: Final[tuple[str, ...]] = (
         conversation_id TEXT,
         subject TEXT NOT NULL,
         description TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'other',
         status TEXT NOT NULL,
+        demo_user_id TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         FOREIGN KEY (conversation_id) REFERENCES conversations (id)
             ON UPDATE CASCADE
             ON DELETE SET NULL,
-        CHECK (status IN ('open', 'in_progress', 'resolved', 'closed'))
+        FOREIGN KEY (demo_user_id) REFERENCES demo_users (id)
+            ON UPDATE CASCADE
+            ON DELETE SET NULL,
+        CHECK (status IN ('open', 'in_progress', 'resolved', 'closed')),
+        CHECK (category IN ('technical', 'billing', 'account', 'other'))
     )
     """,
 )
@@ -100,3 +106,17 @@ def initialize_database(sqlite_path: str | None = None) -> None:
     with get_connection(sqlite_path) as connection:
         for statement in _SCHEMA_STATEMENTS:
             connection.execute(statement)
+        _migrate_tickets_table(connection)
+
+
+def _migrate_tickets_table(connection: sqlite3.Connection) -> None:
+    columns = {row[1] for row in connection.execute("PRAGMA table_info(tickets)")}
+    if not columns:
+        return
+    additions = []
+    if "category" not in columns:
+        additions.append("ALTER TABLE tickets ADD COLUMN category TEXT NOT NULL DEFAULT 'other'")
+    if "demo_user_id" not in columns:
+        additions.append("ALTER TABLE tickets ADD COLUMN demo_user_id TEXT")
+    for statement in additions:
+        connection.execute(statement)
