@@ -6,7 +6,7 @@ import re
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Iterable
 
 from smartassist_ai_support_agent.storage.database import get_connection
 
@@ -37,17 +37,24 @@ class KnowledgeRetriever:
         if not normalized:
             return RetrievalResult(passages=[], reason="Question must not be empty.")
 
+        query = _build_query(normalized)
+        if not query:
+            return RetrievalResult(
+                passages=[],
+                reason="No indexed support document matched the question.",
+            )
+
         with get_connection(self._sqlite_path) as connection:
             _ensure_schema(connection)
             rows = connection.execute(
                 f"""
                 SELECT title, source_path, section, passage
-                FROM {_KNOWLEDGE_TABLE}
+                FROM {_KNOWLEDGE_FTS}
                 WHERE {_KNOWLEDGE_FTS} MATCH ?
                 ORDER BY bm25({_KNOWLEDGE_FTS})
                 LIMIT ?
                 """,
-                (_build_query(normalized), limit),
+                (query, limit),
             ).fetchall()
 
         passages = [
@@ -76,7 +83,6 @@ class KnowledgeIndexer:
         with get_connection(self._sqlite_path) as connection:
             _ensure_schema(connection)
             connection.execute(f"DELETE FROM {_KNOWLEDGE_TABLE}")
-            connection.execute(f"DELETE FROM {_KNOWLEDGE_FTS}")
             for passage in passages:
                 connection.execute(
                     f"INSERT INTO {_KNOWLEDGE_TABLE} (title, source_path, section, passage) VALUES (?, ?, ?, ?)",
@@ -106,7 +112,14 @@ def _ensure_schema(connection: sqlite3.Connection) -> None:
     connection.execute(
         f"""
         CREATE VIRTUAL TABLE IF NOT EXISTS {_KNOWLEDGE_FTS}
-        USING fts5(title, source_path, section, passage, content='{_KNOWLEDGE_TABLE}', content_rowid='id')
+        USING fts5(
+            title,
+            source_path,
+            section,
+            passage,
+            content='{_KNOWLEDGE_TABLE}',
+            content_rowid='id'
+        )
         """
     )
     connection.execute(
@@ -140,15 +153,25 @@ def _load_passages(knowledge_dir: str | Path) -> Iterable[KnowledgePassage]:
             line = raw_line.strip()
             if line.startswith("## "):
                 if buffer:
-                    yield KnowledgePassage(title=title, source_path=str(path), section=current_section, passage=" ".join(buffer).strip())
+                    yield KnowledgePassage(
+                        title=title,
+                        source_path=str(path),
+                        section=current_section,
+                        passage=" ".join(buffer).strip(),
+                    )
                     buffer = []
                 current_section = line[3:].strip()
             elif line and not line.startswith("# "):
                 buffer.append(line)
         if buffer:
-            yield KnowledgePassage(title=title, source_path=str(path), section=current_section, passage=" ".join(buffer).strip())
+            yield KnowledgePassage(
+                title=title,
+                source_path=str(path),
+                section=current_section,
+                passage=" ".join(buffer).strip(),
+            )
 
 
 def _build_query(question: str) -> str:
     tokens = [token for token in re.findall(r"[A-Za-z0-9]+", question.lower()) if len(token) > 2]
-    return " OR ".join(tokens) if tokens else question
+    return " OR ".join(tokens) if tokens else ""
