@@ -10,13 +10,6 @@ from smartassist_ai_support_agent.config import load_config
 
 DEFAULT_SQLITE_PATH: Final[str] = "./data/smartassist.db"
 
-_ALLOWED_TICKET_STATUSES: Final[tuple[str, ...]] = (
-    "open",
-    "in_progress",
-    "resolved",
-    "closed",
-)
-
 _SCHEMA_STATEMENTS: Final[tuple[str, ...]] = (
     """
     CREATE TABLE IF NOT EXISTS demo_users (
@@ -74,15 +67,30 @@ _SCHEMA_STATEMENTS: Final[tuple[str, ...]] = (
         CHECK (category IN ('technical', 'billing', 'account', 'other'))
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS escalations (
+        escalation_id TEXT PRIMARY KEY,
+        conversation_id TEXT NOT NULL,
+        ticket_id TEXT,
+        reason TEXT NOT NULL,
+        queue_status TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (conversation_id) REFERENCES conversations (id)
+            ON UPDATE CASCADE
+            ON DELETE CASCADE,
+        FOREIGN KEY (ticket_id) REFERENCES tickets (id)
+            ON UPDATE CASCADE
+            ON DELETE SET NULL,
+        CHECK (queue_status IN ('pending_review', 'in_review', 'resolved'))
+    )
+    """,
 )
 
 
 def resolve_sqlite_path(sqlite_path: str | None = None) -> str:
-    """Return the configured SQLite path, falling back to the app default."""
-
     if sqlite_path:
         return sqlite_path
-
     try:
         return load_config().sqlite_path
     except Exception:
@@ -90,8 +98,6 @@ def resolve_sqlite_path(sqlite_path: str | None = None) -> str:
 
 
 def get_connection(sqlite_path: str | None = None) -> sqlite3.Connection:
-    """Open a SQLite connection with foreign keys enabled."""
-
     path = Path(resolve_sqlite_path(sqlite_path))
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path)
@@ -101,22 +107,47 @@ def get_connection(sqlite_path: str | None = None) -> sqlite3.Connection:
 
 
 def initialize_database(sqlite_path: str | None = None) -> None:
-    """Create the local demo schema without disturbing existing rows."""
-
     with get_connection(sqlite_path) as connection:
         for statement in _SCHEMA_STATEMENTS:
             connection.execute(statement)
         _migrate_tickets_table(connection)
+        _migrate_escalations_table(connection)
 
 
 def _migrate_tickets_table(connection: sqlite3.Connection) -> None:
     columns = {row[1] for row in connection.execute("PRAGMA table_info(tickets)")}
     if not columns:
         return
-    additions = []
-    if "category" not in columns:
-        additions.append("ALTER TABLE tickets ADD COLUMN category TEXT NOT NULL DEFAULT 'other'")
-    if "demo_user_id" not in columns:
-        additions.append("ALTER TABLE tickets ADD COLUMN demo_user_id TEXT")
-    for statement in additions:
-        connection.execute(statement)
+    for statement in (
+        "ALTER TABLE tickets ADD COLUMN category TEXT NOT NULL DEFAULT 'other'",
+        "ALTER TABLE tickets ADD COLUMN demo_user_id TEXT",
+    ):
+        column = "category" if "category" in statement else "demo_user_id"
+        if column not in columns:
+            connection.execute(statement)
+
+
+def _migrate_escalations_table(connection: sqlite3.Connection) -> None:
+    columns = {row[1] for row in connection.execute("PRAGMA table_info(escalations)")}
+    if columns:
+        return
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS escalations (
+            escalation_id TEXT PRIMARY KEY,
+            conversation_id TEXT NOT NULL,
+            ticket_id TEXT,
+            reason TEXT NOT NULL,
+            queue_status TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (conversation_id) REFERENCES conversations (id)
+                ON UPDATE CASCADE
+                ON DELETE CASCADE,
+            FOREIGN KEY (ticket_id) REFERENCES tickets (id)
+                ON UPDATE CASCADE
+                ON DELETE SET NULL,
+            CHECK (queue_status IN ('pending_review', 'in_review', 'resolved'))
+        )
+        """
+    )
