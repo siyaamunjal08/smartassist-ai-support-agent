@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-import pytest
-
 from smartassist_ai_support_agent.evaluation import EvaluationFixture, EvaluationRubric, EvaluationSuite, load_reviewed_fixtures
 from smartassist_ai_support_agent.models import Citation
 
@@ -97,5 +95,13 @@ def test_no_evidence_fixture_requires_explicit_abstention_and_no_tools():
     suite = EvaluationSuite((EvaluationFixture(name="no-evidence", question="What is the weather today?", unsupported=True, required_abstain=True, expected_actions=()),))
     retriever = FakeRetriever({"What is the weather today?": []})
     agent = FakeAgent({"What is the weather today?": FakeEvalResult(answer="Could not answer", citations=[], tool_calls=[{"name": "escalate_to_human"}], abstained=True)})
+    result = suite.run(agent, retriever=retriever)[0]
+    assert result.passed is False
+
+
+def test_expected_answer_fragments_are_enforced():
+    suite = EvaluationSuite((EvaluationFixture(name="frag", question="How do I reset my password?", expected_answer_contains=("reset", "password"), expected_actions=()),))
+    retriever = FakeRetriever({"How do I reset my password?": ["knowledge/sample_faq/account_reset.md"]})
+    agent = FakeAgent({"How do I reset my password?": FakeEvalResult(answer="please open a ticket", citations=[Citation(source_id="knowledge/sample_faq/account_reset.md", title="Account Reset Help", snippet="Use Forgot password")], tool_calls=[])})
     result = suite.run(agent, retriever=retriever)[0]
     assert result.passed is False
