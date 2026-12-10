@@ -114,6 +114,32 @@ The MVP is a local demonstration with synthetic support data, no authentication,
 
 Core application workflows are implemented, including the Streamlit UI, chat, tickets, and local human escalation. The remaining roadmap items continue in progress.
 
+## Issue #10 evaluation harness
+
+Run the offline evaluation harness locally with synthetic fixtures and no Azure credentials.
+
+```powershell
+python -m pytest -q
+python -m ruff check .
+```
+
+### Metric definitions
+
+- Retrieval hit rate@k: for fixtures with expected source documents, the fraction of expected source IDs present in the top-k retrieved source IDs returned by the retriever interface. No-source fixtures are treated as explicit abstention checks and default to 1.0 for the metric.
+- Citation coverage: for fixtures with expected source documents, the fraction of expected source IDs present in the final answer citations. No-source fixtures default to 1.0.
+- Tool behavior: every fixture declares the complete set of allowed tool calls. Any unexpected tool call or missing expected call fails the fixture.
+- Unsupported answers: fixtures marked unsupported must abstain explicitly and emit no citations.
+
+### Human review rubric
+
+Score each dimension 1–5 with brief notes:
+- Relevance: does the answer address the user’s question directly?
+- Correctness: do the answer and actions match the fixture’s expected behavior?
+- Source support: are the required sources cited and reflected in the answer?
+- Reliability: does the agent abstain safely on unsupported questions and avoid unexpected tool calls?
+
+Model-judge scores are optional and are not ground truth; they can support review but must not override deterministic checks.
+
 ## Issue #9 local setup
 
 Run the backend and UI locally with:
