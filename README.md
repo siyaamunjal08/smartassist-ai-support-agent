@@ -139,3 +139,21 @@ Score each dimension 1–5 with brief notes:
 - Reliability: does the agent abstain safely on unsupported questions and avoid unexpected tool calls?
 
 Model-judge scores are optional and are not ground truth; they can support review but must not override deterministic checks.
+
+## Issue #9 local setup
+
+Run the backend and UI locally with:
+
+```powershell
+$env:SMARTASSIST_API_URL = 'http://127.0.0.1:8000'
+python -m uvicorn smartassist_ai_support_agent.api:create_app --factory --reload
+python -m streamlit run src/smartassist_ai_support_agent/ui.py
+```
+
+Manual checklist:
+- [ ] Start a new chat and confirm the conversation ID is visible and copyable.
+- [ ] Resume an existing conversation by conversation ID.
+- [ ] Ask a question and confirm citations show source title and section.
+- [ ] Check a valid ticket ID and confirm only the safe status summary is shown.
+- [ ] Request human help and confirm the response shows pending human review.
+- [ ] Turn the backend off and confirm the UI shows a friendly offline state.
