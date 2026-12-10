@@ -94,6 +94,8 @@ class AgentGroundedResponse(BaseModel):
     abstained: bool = False
     ticket_id: Optional[str] = None
     escalation_requested: bool = False
+    escalation_id: Optional[str] = None
+    escalation_status: Optional[str] = None
 
 
 class ChatResponse(BaseModel):
@@ -102,3 +104,5 @@ class ChatResponse(BaseModel):
     citations: list[Citation] = Field(default_factory=list)
     ticket_id: Optional[str] = None
     escalation_requested: bool = False
+    escalation_id: Optional[str] = None
+    escalation_status: Optional[str] = None

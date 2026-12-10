@@ -26,13 +26,37 @@ class EscalationQueueRepository(SQLiteRepository):
         escalation_id = str(uuid4())
         with self.connection() as connection:
             row = connection.execute(
-                "SELECT escalation_id, status, created_at FROM escalations WHERE conversation_id = ? AND reason = ? ORDER BY created_at DESC LIMIT 1",
+                """
+                SELECT escalation_id, queue_status, created_at
+                FROM escalations
+                WHERE conversation_id = ? AND reason = ?
+                ORDER BY created_at DESC
+                LIMIT 1
+                """,
                 (conversation_id, reason),
             ).fetchone()
             if row:
-                return EscalationQueueRecord(escalation_id=row["escalation_id"], conversation_id=conversation_id, ticket_id=ticket_id, reason=reason, status=row["status"], created_at=row["created_at"])
+                return EscalationQueueRecord(
+                    escalation_id=row["escalation_id"],
+                    conversation_id=conversation_id,
+                    ticket_id=ticket_id,
+                    reason=reason,
+                    status=row["queue_status"],
+                    created_at=row["created_at"],
+                )
             connection.execute(
-                "INSERT INTO escalations (escalation_id, conversation_id, ticket_id, reason, queue_status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                """
+                INSERT INTO escalations (
+                    escalation_id, conversation_id, ticket_id, reason, queue_status, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
                 (escalation_id, conversation_id, ticket_id, reason, "pending_review", now, now),
             )
-        return EscalationQueueRecord(escalation_id=escalation_id, conversation_id=conversation_id, ticket_id=ticket_id, reason=reason, status="pending_review", created_at=now)
+        return EscalationQueueRecord(
+            escalation_id=escalation_id,
+            conversation_id=conversation_id,
+            ticket_id=ticket_id,
+            reason=reason,
+            status="pending_review",
+            created_at=now,
+        )

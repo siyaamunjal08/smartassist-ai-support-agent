@@ -31,9 +31,7 @@ def create_app(agent_factory: Callable[[], GroundedAgent] | None = None, sqlite_
         return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
     @app.exception_handler(Exception)
-    async def _generic_error(_: Request, exc: Exception):
-        if isinstance(exc, HTTPException):
-            raise exc
+    async def _generic_error(_: Request, __: Exception):
         return JSONResponse(status_code=503, content={"detail": "The service is temporarily unavailable."})
 
     @app.get("/api/v1/health")
@@ -62,30 +60,29 @@ def create_app(agent_factory: Callable[[], GroundedAgent] | None = None, sqlite_
 
         agent = app.state.agent_factory()
         try:
-            result = agent.answer(
-                user_msg,
-                ticket_intent=request.ticket_intent,
-                ticket_consent=request.ticket_consent,
-                history=history,
-            )
+            result = agent.answer(user_msg, ticket_intent=request.ticket_intent, ticket_consent=request.ticket_consent, history=history)
         except Exception:
             raise HTTPException(status_code=503, detail="The service is temporarily unavailable.")
 
         next_seq = (stored_history[-1]["sequence_number"] if stored_history else 0) + 1
         messages.create_message(conversation_id, "user", user_msg, next_seq)
         messages.create_message(conversation_id, "assistant", result.answer, next_seq + 1)
-        escalation_response_id = None
-        escalation_response_status = None
+
+        escalation_id = result.escalation_id
+        escalation_status = result.escalation_status
         if result.escalation_requested:
             record = escalation_queue.record_escalation(conversation_id=conversation_id, ticket_id=result.ticket_id, reason="pending human review")
-            escalation_response_id = getattr(record, "escalation_id", None)
-            escalation_response_status = getattr(record, "status", None)
+            escalation_id = getattr(record, "escalation_id", escalation_id)
+            escalation_status = getattr(record, "status", escalation_status)
+
         return ChatResponse(
             conversation_id=conversation_id,
             answer=result.answer,
             citations=result.citations or [],
             ticket_id=result.ticket_id,
             escalation_requested=result.escalation_requested,
+            escalation_id=escalation_id,
+            escalation_status=escalation_status,
         )
 
     @app.get("/api/v1/tickets/{ticket_id}", response_model=TicketStatusSummary)
@@ -124,6 +121,12 @@ def _default_agent_factory(sqlite_path: str):
         ticket_repo = TicketRepository(sqlite_path)
         escalation_queue = EscalationQueueRepository(sqlite_path)
         responses_client = FoundryModelClient(load_config())
-        return GroundedAgent(responses_client=responses_client, retriever=retriever, ticket_service=ticket_repo, escalation_queue=escalation_queue, model=load_config().foundry_deployment_name)
+        return GroundedAgent(
+            responses_client=responses_client,
+            retriever=retriever,
+            ticket_service=ticket_repo,
+            escalation_queue=escalation_queue,
+            model=load_config().foundry_deployment_name,
+        )
 
     return factory
