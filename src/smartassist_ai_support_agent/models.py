@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -23,6 +23,22 @@ class Citation(BaseModel):
     snippet: str = Field(min_length=1)
 
 
+class SearchKnowledgeRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=512)
+
+
+class SearchKnowledgePassage(BaseModel):
+    title: str = Field(min_length=1)
+    source_path: str = Field(min_length=1)
+    section: str = Field(min_length=1)
+    passage: str = Field(min_length=1)
+
+
+class SearchKnowledgeResponse(BaseModel):
+    passages: list[SearchKnowledgePassage] = Field(default_factory=list)
+    reason: Optional[str] = None
+
+
 class TicketCreateRequest(BaseModel):
     subject: str = Field(min_length=1)
     description: str = Field(min_length=1)
@@ -40,6 +56,13 @@ class TicketStatusSummary(BaseModel):
     ticket_id: str = Field(min_length=1)
     status: Literal["open", "in_progress", "resolved", "closed"]
     summary: str = Field(min_length=1)
+
+
+class AgentGroundedResponse(BaseModel):
+    answer: str = Field(min_length=1)
+    citations: list[Citation] = Field(default_factory=list)
+    tool_calls: list[dict[str, Any]] = Field(default_factory=list)
+    abstained: bool = False
 
 
 class EscalationRequest(BaseModel):
