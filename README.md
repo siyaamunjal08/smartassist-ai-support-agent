@@ -1,27 +1,133 @@
 # SmartAssist AI — Intelligent Customer Support Agent
 
-## Run the UI locally
+> **Status:** Planning is approved; implementation has not started. This repository records the project design and roadmap. Features will be marked complete only after they are implemented and tested.
 
-Set the backend API URL for the Streamlit app with `SMARTASSIST_API_URL` (defaults to `http://127.0.0.1:8000`). The backend remains the only place that uses Azure credentials or model calls.
+SmartAssist AI is an individual student project for building an AI-powered customer support agent with Microsoft Foundry and Azure OpenAI. It is designed as a realistic portfolio project that demonstrates grounded answers, retrieval, tool use, ticket workflows, conversation history, human escalation, and evaluation.
+
+## Goals
+
+- Answer customer questions naturally using a model deployed in Microsoft Foundry.
+- Ground support answers in a small, version-controlled knowledge base and show source references.
+- Create support tickets and look up their status through validated tools.
+- Preserve conversations in SQLite and allow them to resume by conversation ID.
+- Route unresolved questions to a human-support queue.
+- Evaluate retrieval quality, citations, tool actions, relevance, and safe abstention.
+
+## Planned architecture
+
+- **Streamlit** presents the customer chat and ticket references.
+- **FastAPI** exposes a small REST API for chat, tickets, and health checks.
+- **Python agent orchestration** calls the model and executes only allowlisted tools.
+- **Microsoft Foundry Responses API** provides the deployed Azure OpenAI model and function calling.
+- **SQLite FTS5** retrieves relevant passages from Markdown support documents for the MVP.
+- **SQLite** stores demo users, conversations, messages, tickets, and escalation status.
+
+A request flows from Streamlit to FastAPI. The backend loads recent conversation history, calls the agent, and provides tool definitions. If the model requests retrieval or a ticket action, Python validates and runs that function, returns its result to the model, and saves the final response and actions in SQLite. The UI displays the answer, citations, and any ticket or escalation reference.
+
+## Planned capabilities
+
+- Grounded support answers with source references and a no-evidence fallback.
+- Ticket creation and status lookup.
+- Persistent conversation history.
+- Human escalation recorded in a local queue.
+- A reviewed evaluation set and automated regression checks.
+
+The human queue is local to this demonstration. It does not contact a real support team. The MVP has no customer authentication and should use synthetic data only.
+
+## Quick PowerShell setup
+
+1. Create and activate a virtual environment:
 
 ```powershell
-python -m pip install -e .[dev]
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+2. Install the scaffold and development tools:
+
+```powershell
+python -m pip install --upgrade pip
+pip install -e .[dev]
+```
+
+3. Copy the placeholder environment file and fill in local values:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Set these values in `.env` or your shell before running the app:
+
+- `FOUNDRY_PROJECT_ENDPOINT`
+- `FOUNDRY_DEPLOYMENT_NAME`
+
+Do not commit `.env`, SQLite databases, caches, or virtual environments.
+
+## Roadmap
+
+| Phase | Outcome | Issues |
+|---|---|---|
+| 1. Foundation | Python project, shared contracts, configuration, SQLite persistence | 1–2 |
+| 2. Foundry and knowledge | Model adapter, sample knowledge base, grounded retrieval workflow | 3–5 |
+| 3. Support actions | Ticket tools and human escalation | 6–7 |
+| 4. Product interface | REST endpoints, conversation history, Streamlit UI | 8–9 |
+| 5. Quality and release | Evaluation suite, CI, setup guide, cost and security notes | 10–11 |
+| 6. Optional retrieval upgrade | Evaluate an Azure AI Search adapter if the knowledge base outgrows local search | 12 |
+
+See [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) for the detailed phase plan, issue acceptance criteria, dependencies, and implementation order. Track progress in the repository's Issues and Milestones.
+
+## Technology choices
+
+- Python 3.11 or newer, FastAPI, Streamlit, SQLite, pytest, and ruff.
+- Microsoft Foundry project endpoint with the Azure AI Projects Python SDK and Entra ID authentication.
+- SQLite FTS5 for MVP retrieval. Azure AI Search remains a follow-up option behind a retriever interface.
+- GitHub Issues and pull requests for phased, reviewable work.
+
+The agent workflow is intentionally visible in Python: the model proposes function calls, while the backend validates arguments and executes approved functions. The model never writes SQL or directly modifies database records.
+
+## Azure and local configuration
+
+The planned local setup uses a Foundry project with a deployed model, Azure CLI sign-in, and Entra ID credentials. The project endpoint and deployment name will be read from environment variables. The eventual setup guide will provide the PowerShell commands and role requirements. No real credentials belong in this repository; local environment files and database files must remain ignored by Git.
+
+## Cost notes
+
+Local development, Streamlit, FastAPI, and SQLite do not require an always-on Azure database or search service. Azure model requests can incur usage charges. Azure AI Search is deliberately excluded from the MVP so it does not add a search-service bill. Check the live Azure pricing pages and set a budget alert before enabling cloud resources. Azure for Students credits may help eligible students, but service availability and offer terms can change.
+
+## Evaluation plan
+
+The evaluation set will include representative support questions, expected source documents, and expected tool actions. Checks will cover retrieval hit rate, citation coverage, ticket-tool correctness, answer relevance, factual support, and whether the agent abstains when evidence is missing. Human review remains necessary; a model-generated score alone is not proof of correctness.
+
+## Proposed repository layout
+
+- .github/ — Copilot instructions and CI workflow.
+- docs/ — architecture, Azure setup, evaluation, and project plan.
+- knowledge/sample_faq/ — synthetic support documents.
+- src/smartassist/ — API, agent, retrieval, services, storage, and UI.
+- tests/ — unit, integration, and evaluation tests.
+- .env.example — placeholder configuration only.
+
+## Limitations and future work
+
+The MVP is a local demonstration with synthetic support data, no authentication, a small SQLite database, and a local human-escalation queue. Future work may add managed search, authentication, hosted deployment, a real support-system integration, and a managed database after the core workflow is working and evaluated.
+
+## Project status
+
+This repository currently contains the project plan and GitHub work breakdown. The application is not implemented yet.
+
+## Issue #9 local setup
+
+Run the backend and UI locally with:
+
+```powershell
 $env:SMARTASSIST_API_URL = 'http://127.0.0.1:8000'
 python -m uvicorn smartassist_ai_support_agent.api:create_app --factory --reload
 python -m streamlit run src/smartassist_ai_support_agent/ui.py
 ```
 
-## Manual checklist
-
-- [ ] Start a new chat and confirm the conversation ID is visible and stable.
-- [ ] Resume an existing conversation with the saved conversation ID.
-- [ ] Ask a knowledge question and verify citations show source title and section.
-- [ ] Check a valid ticket ID and verify the safe status summary only.
-- [ ] Request human help and confirm the response shows a pending human review reference.
+Manual checklist:
+- [ ] Start a new chat and confirm the conversation ID is visible and copyable.
+- [ ] Resume an existing conversation by conversation ID.
+- [ ] Ask a question and confirm citations show source title and section.
+- [ ] Check a valid ticket ID and confirm only the safe status summary is shown.
+- [ ] Request human help and confirm the response shows pending human review.
 - [ ] Turn the backend off and confirm the UI shows a friendly offline state.
-
-## Configuration
-
-- `SMARTASSIST_API_URL` — base URL for the FastAPI backend used by Streamlit.
-
-Do not store credentials in the UI or browser-side code. Azure and model access remain in the backend only.

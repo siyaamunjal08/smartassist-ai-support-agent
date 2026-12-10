@@ -14,6 +14,7 @@ from smartassist_ai_support_agent.models import ChatRequest
 @dataclass(frozen=True)
 class ApiClientError(RuntimeError):
     message: str
+    status_code: int | None = None
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,12 @@ class ApiClient:
             if not isinstance(payload, dict):
                 raise ValueError("JSON response must be an object")
             return payload
+        except requests.HTTPError as exc:
+            status = getattr(exc.response, "status_code", None)
+            message = "SmartAssist backend is unavailable."
+            if status == 404:
+                message = "Not found."
+            raise ApiClientError(message, status_code=status) from exc
         except (requests.RequestException, ValueError, TypeError) as exc:
             raise ApiClientError("SmartAssist backend is unavailable.") from exc
 
@@ -46,6 +53,8 @@ class ApiClient:
             response = (self.session or requests).request(method, self._url(path), timeout=self.timeout_seconds, **kwargs)
             response.raise_for_status()
             return response
+        except requests.HTTPError:
+            raise
         except requests.RequestException as exc:
             raise ApiClientError("SmartAssist backend is unavailable.") from exc
 
