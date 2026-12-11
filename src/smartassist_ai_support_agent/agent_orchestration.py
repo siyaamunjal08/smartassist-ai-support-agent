@@ -69,9 +69,9 @@ class GroundedAgent:
         history: list[dict[str, Any]],
     ) -> AgentGroundedResponse:
         messages: list[dict[str, Any]] = [
-            {"role": "system", "content": _SYSTEM_PROMPT},
-            *history,
-            {"role": "user", "content": question},
+            {"type": "message", "role": "system", "content": _SYSTEM_PROMPT},
+            *[{"type": "message", **message} for message in history],
+            {"type": "message", "role": "user", "content": question},
         ]
         citations: list[Citation] = []
         tool_calls: list[dict[str, Any]] = []

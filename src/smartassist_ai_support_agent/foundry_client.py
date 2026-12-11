@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from azure.ai.projects import AIProjectClient
 from azure.identity import DefaultAzureCredential
@@ -31,6 +32,15 @@ class FoundryModelClient:
         if not prompt.strip():
             raise ValueError("prompt must not be empty")
 
+        response = self.create(input=prompt)
+        text = self._extract_text(response)
+        if not text:
+            raise RuntimeError("The Foundry deployment returned no text response.")
+        return FoundryResponse(text=text)
+
+    def create(self, **kwargs: Any) -> Any:
+        request = dict(kwargs)
+        request.setdefault("model", self._config.foundry_deployment_name)
         try:
             with (
                 DefaultAzureCredential() as credential,
@@ -40,21 +50,13 @@ class FoundryModelClient:
                 ) as client,
             ):
                 responses_client = client.get_openai_client()
-                response = responses_client.responses.create(
-                    model=self._config.foundry_deployment_name,
-                    input=prompt,
-                )
+                return responses_client.responses.create(**request)
         except Exception as exc:
             if isinstance(exc, FoundryConfigurationError):
                 raise
             raise RuntimeError(
                 "The configured Foundry deployment could not be reached or used."
             ) from exc
-
-        text = self._extract_text(response)
-        if not text:
-            raise RuntimeError("The Foundry deployment returned no text response.")
-        return FoundryResponse(text=text)
 
     @staticmethod
     def _extract_text(response: object) -> str:

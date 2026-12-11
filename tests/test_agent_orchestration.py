@@ -97,8 +97,17 @@ def test_tool_call_then_final_answer_with_citations() -> None:
     )
     agent = GroundedAgent(responses, retriever, model="demo")
 
-    result = agent.answer("How do I reset my password?")
+    result = agent.answer(
+        "How do I reset my password?",
+        history=[{"role": "assistant", "content": "How can I help?"}],
+    )
 
+    assert [item["type"] for item in responses.calls[0]["input"][:3]] == [
+        "message",
+        "message",
+        "message",
+    ]
+    assert responses.calls[1]["input"][-1]["type"] == "function_call_output"
     assert result.answer == "Use the reset link."
     assert result.abstained is False
     assert result.citations[0].title == "Account Reset Help"

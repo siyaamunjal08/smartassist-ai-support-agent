@@ -85,3 +85,32 @@ def test_generate_text_rejects_empty_prompt():
     )
     with pytest.raises(ValueError, match="must not be empty"):
         client.generate_text("   ")
+
+
+def test_create_forwards_agent_tools_to_foundry(monkeypatch):
+    response = FakeResponse(output=[])
+    responses_client = FakeResponsesClient(response)
+    project_client = FakeProjectClient(responses_client)
+    monkeypatch.setattr(
+        "smartassist_ai_support_agent.foundry_client.AIProjectClient",
+        lambda **kwargs: project_client,
+    )
+    monkeypatch.setattr(
+        "smartassist_ai_support_agent.foundry_client.DefaultAzureCredential",
+        FakeCredential,
+    )
+    client = FoundryModelClient(
+        AppConfig(
+            foundry_project_endpoint="https://example",
+            foundry_deployment_name="deployment",
+        )
+    )
+    messages = [{"role": "user", "content": "question"}]
+    tools = [{"type": "function", "name": "search_knowledge"}]
+
+    result = client.create(input=messages, tools=tools)
+
+    assert result is response
+    assert responses_client.calls == [
+        {"input": messages, "tools": tools, "model": "deployment"}
+    ]
