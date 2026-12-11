@@ -18,9 +18,7 @@ class FakeResponsesClient:
     def __init__(self, response):
         self.response = response
         self.calls = []
-
-    def responses(self):
-        return self
+        self.responses = self
 
     def create(self, **kwargs):
         self.calls.append(kwargs)
