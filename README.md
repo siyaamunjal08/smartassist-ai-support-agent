@@ -56,7 +56,10 @@ pip install -e .[dev]
 Copy-Item .env.example .env
 ```
 
-4. Set the required app settings in your shell or `.env` file:
+4. Set the required app settings for the backend in your shell or `.env` file.
+   The Uvicorn command below loads `.env` for the backend process. Tests and
+   other commands read environment variables from the shell; they do not load
+   `.env` themselves.
 
 - `FOUNDRY_PROJECT_ENDPOINT`
 - `FOUNDRY_DEPLOYMENT_NAME`
@@ -163,13 +166,24 @@ Model-judge scores are optional and are not ground truth; they can support revie
 
 ## Issue #9 local setup
 
-Run the backend and UI locally with:
+Run the backend in one PowerShell window. Uvicorn loads the backend settings
+from `.env`:
 
 ```powershell
-$env:SMARTASSIST_API_URL = 'http://127.0.0.1:8000'
-python -m uvicorn smartassist_ai_support_agent.api:create_app --factory --reload
+python -m uvicorn smartassist_ai_support_agent.api:create_app --factory --reload --env-file .env
+```
+
+In a separate PowerShell window, set the API URL for the Streamlit process and
+start the UI:
+
+```powershell
+$env:SMARTASSIST_API_URL="http://localhost:8000"
 python -m streamlit run src/smartassist_ai_support_agent/ui.py
 ```
+
+The Streamlit shell setting is separate from Uvicorn's `.env` loading. Tests
+and other commands also read environment variables from their shell, not from
+`.env`.
 
 Manual checklist:
 - [ ] Start a new chat and confirm the conversation ID is visible and copyable.
