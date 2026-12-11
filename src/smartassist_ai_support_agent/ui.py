@@ -66,10 +66,16 @@ def _sidebar(client: ApiClient) -> None:
     with st.sidebar:
         st.markdown("<div class='panel'>", unsafe_allow_html=True)
         st.subheader("Conversation")
-        st.text_input("Conversation ID", key="conversation_id_input", placeholder="Leave blank for a new chat")
+        st.text_input(
+            "Conversation ID",
+            key="conversation_id_input",
+            placeholder="Leave blank for a new chat",
+        )
         cols = st.columns(2)
         if cols[0].button("Resume", use_container_width=True):
-            st.session_state.conversation_id = st.session_state.conversation_id_input.strip() or None
+            st.session_state.conversation_id = (
+                st.session_state.conversation_id_input.strip() or None
+            )
             st.session_state.escalation_consumed = False
             st.rerun()
         if cols[1].button("Reset", use_container_width=True):
@@ -80,12 +86,16 @@ def _sidebar(client: ApiClient) -> None:
         st.subheader("Ticket controls")
         st.checkbox("I want a ticket", key="ticket_intent")
         st.checkbox("I consent to creating a ticket", key="ticket_consent")
-        st.text_input("Look up ticket ID", key="status_query", placeholder="Enter a ticket ID")
+        st.text_input(
+            "Look up ticket ID", key="status_query", placeholder="Enter a ticket ID"
+        )
         if st.button("Check ticket status", use_container_width=True):
             _check_ticket(client)
         if st.button("Ask for human help", use_container_width=True):
             _ask_for_human_help(client)
-        st.caption("Tickets and human-review requests are only sent after you explicitly enable the controls above.")
+        st.caption(
+            "Tickets and human-review requests are only sent after you explicitly enable the controls above."
+        )
         st.markdown("</div>", unsafe_allow_html=True)
 
 
@@ -94,33 +104,51 @@ def _status_badge(client: ApiClient) -> None:
         health = client.get_health()
         st.success(f"Backend online · {health.get('status', 'ok')}")
     except ApiClientError:
-        st.error("Backend offline. Start the FastAPI service or update SMARTASSIST_API_URL.")
+        st.error(
+            "Backend offline. Start the FastAPI service or update SMARTASSIST_API_URL."
+        )
 
 
 def _render_history() -> None:
     st.markdown("<div class='panel'>", unsafe_allow_html=True)
     if not st.session_state.messages:
-        st.info("Start a conversation to see grounded answers, citations, tickets, and escalation status.")
-        st.markdown("<div class='muted'>Tip: Use <strong>Resume</strong> with a conversation ID to continue an existing chat.</div>", unsafe_allow_html=True)
+        st.info(
+            "Start a conversation to see grounded answers, citations, tickets, and escalation status."
+        )
+        st.markdown(
+            "<div class='muted'>Tip: Use <strong>Resume</strong> with a conversation ID to continue an existing chat.</div>",
+            unsafe_allow_html=True,
+        )
         st.markdown("</div>", unsafe_allow_html=True)
         return
     for item in st.session_state.messages:
         with st.chat_message(item["role"]):
             bubble = "bubble-user" if item["role"] == "user" else "bubble-assistant"
-            st.markdown(f"<div class='{bubble}'>{item['content']}</div>", unsafe_allow_html=True)
+            st.markdown(
+                f"<div class='{bubble}'>{item['content']}</div>", unsafe_allow_html=True
+            )
             for citation in item.get("citations", []):
-                with st.expander(f"{citation['title']} — {citation.get('section', '')}"):
+                with st.expander(
+                    f"{citation['title']} — {citation.get('section', '')}"
+                ):
                     st.write(citation.get("snippet", ""))
             if item.get("ticket_id"):
                 st.code(item["ticket_id"], language="text")
             if item.get("escalation_id"):
-                st.info(f"Pending human review reference: {item['escalation_id']} ({item.get('escalation_status', 'pending_review')})")
+                st.info(
+                    f"Pending human review reference: {item['escalation_id']} ({item.get('escalation_status', 'pending_review')})"
+                )
     st.markdown("</div>", unsafe_allow_html=True)
 
 
 def _submit_message(client: ApiClient, prompt: str) -> None:
     with st.spinner("Sending to SmartAssist…"):
-        request = ChatRequest(conversation_id=st.session_state.conversation_id, messages=[ChatMessage(role="user", content=prompt)], ticket_intent=bool(st.session_state.get("ticket_intent", False)), ticket_consent=bool(st.session_state.get("ticket_consent", False)))
+        request = ChatRequest(
+            conversation_id=st.session_state.conversation_id,
+            messages=[ChatMessage(role="user", content=prompt)],
+            ticket_intent=bool(st.session_state.get("ticket_intent", False)),
+            ticket_consent=bool(st.session_state.get("ticket_consent", False)),
+        )
         try:
             response = client.post_chat(request)
         except ApiClientError:
@@ -143,7 +171,14 @@ def _check_ticket(client: ApiClient) -> None:
         else:
             st.error("Ticket status is temporarily unavailable.")
         return
-    st.session_state.messages.append({"role": "assistant", "content": ticket["summary"], "citations": [], "ticket_id": ticket["ticket_id"]})
+    st.session_state.messages.append(
+        {
+            "role": "assistant",
+            "content": ticket["summary"],
+            "citations": [],
+            "ticket_id": ticket["ticket_id"],
+        }
+    )
     st.rerun()
 
 
@@ -152,7 +187,12 @@ def _ask_for_human_help(client: ApiClient) -> None:
         st.info("This conversation is already pending human review.")
         return
     prompt = "I need human help with this case."
-    request = ChatRequest(conversation_id=st.session_state.conversation_id, messages=[ChatMessage(role="user", content=prompt)], ticket_intent=False, ticket_consent=False)
+    request = ChatRequest(
+        conversation_id=st.session_state.conversation_id,
+        messages=[ChatMessage(role="user", content=prompt)],
+        ticket_intent=False,
+        ticket_consent=False,
+    )
     try:
         response = client.post_chat(request)
     except ApiClientError:
@@ -168,9 +208,20 @@ def _ask_for_human_help(client: ApiClient) -> None:
 
 
 def _append_response(prompt: str, response: dict[str, Any]) -> None:
-    st.session_state.conversation_id = response.get("conversation_id") or st.session_state.conversation_id
+    st.session_state.conversation_id = (
+        response.get("conversation_id") or st.session_state.conversation_id
+    )
     st.session_state.messages.append({"role": "user", "content": prompt})
-    st.session_state.messages.append({"role": "assistant", "content": response.get("answer", ""), "citations": response.get("citations", []) or [], "ticket_id": response.get("ticket_id"), "escalation_id": response.get("escalation_id"), "escalation_status": response.get("escalation_status")})
+    st.session_state.messages.append(
+        {
+            "role": "assistant",
+            "content": response.get("answer", ""),
+            "citations": response.get("citations", []) or [],
+            "ticket_id": response.get("ticket_id"),
+            "escalation_id": response.get("escalation_id"),
+            "escalation_status": response.get("escalation_status"),
+        }
+    )
 
 
 def _api_base_url() -> str:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -13,7 +13,7 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    conversation_id: Optional[str] = None
+    conversation_id: str | None = None
     messages: list[ChatMessage] = Field(min_length=1)
     ticket_intent: bool = False
     ticket_consent: bool = False
@@ -38,23 +38,23 @@ class SearchKnowledgePassage(BaseModel):
 
 class SearchKnowledgeResponse(BaseModel):
     passages: list[SearchKnowledgePassage] = Field(default_factory=list)
-    reason: Optional[str] = None
+    reason: str | None = None
 
 
 class TicketCreateRequest(BaseModel):
     subject: str = Field(min_length=1)
     description: str = Field(min_length=1)
     category: str = Field(default="other", min_length=1)
-    demo_user_id: Optional[str] = None
-    conversation_id: Optional[str] = None
+    demo_user_id: str | None = None
+    conversation_id: str | None = None
 
 
 class TicketToolRequest(BaseModel):
     subject: str = Field(min_length=1, max_length=200)
     description: str = Field(min_length=1, max_length=1000)
     category: str = Field(default="other", min_length=1)
-    demo_user_id: Optional[str] = None
-    conversation_id: Optional[str] = None
+    demo_user_id: str | None = None
+    conversation_id: str | None = None
     consent: bool = Field(default=False)
 
 
@@ -81,7 +81,7 @@ class EscalationRequest(BaseModel):
 class EscalationRecord(BaseModel):
     escalation_id: str = Field(min_length=1)
     conversation_id: str = Field(min_length=1)
-    ticket_id: Optional[str] = None
+    ticket_id: str | None = None
     reason: str = Field(min_length=1)
     status: str = Field(min_length=1)
     created_at: str = Field(min_length=1)
@@ -92,17 +92,17 @@ class AgentGroundedResponse(BaseModel):
     citations: list[Citation] = Field(default_factory=list)
     tool_calls: list[dict[str, Any]] = Field(default_factory=list)
     abstained: bool = False
-    ticket_id: Optional[str] = None
+    ticket_id: str | None = None
     escalation_requested: bool = False
-    escalation_id: Optional[str] = None
-    escalation_status: Optional[str] = None
+    escalation_id: str | None = None
+    escalation_status: str | None = None
 
 
 class ChatResponse(BaseModel):
-    conversation_id: Optional[str] = None
+    conversation_id: str | None = None
     answer: str = Field(min_length=1)
     citations: list[Citation] = Field(default_factory=list)
-    ticket_id: Optional[str] = None
+    ticket_id: str | None = None
     escalation_requested: bool = False
-    escalation_id: Optional[str] = None
-    escalation_status: Optional[str] = None
+    escalation_id: str | None = None
+    escalation_status: str | None = None

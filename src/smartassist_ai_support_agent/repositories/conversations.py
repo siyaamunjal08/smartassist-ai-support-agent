@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from smartassist_ai_support_agent.repositories.base import SQLiteRepository
@@ -13,7 +13,7 @@ from smartassist_ai_support_agent.repositories.base import SQLiteRepository
 class ConversationRepository(SQLiteRepository):
     def create_conversation(self, user_id: str, subject: str | None = None) -> str:
         conversation_id = str(uuid4())
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self.connection() as connection:
             user_exists = connection.execute(
                 "SELECT 1 FROM demo_users WHERE id = ?",

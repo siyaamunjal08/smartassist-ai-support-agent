@@ -25,9 +25,12 @@ ENV/
 .env
 .env.*
 !.env.example
+*.sqlite
 *.sqlite3
 *.db
 *.db-journal
+*.db-shm
+*.db-wal
 
 # IDE/editor files
 .vscode/

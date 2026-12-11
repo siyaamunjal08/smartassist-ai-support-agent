@@ -32,16 +32,18 @@ class FoundryModelClient:
             raise ValueError("prompt must not be empty")
 
         try:
-            with DefaultAzureCredential() as credential:
-                with AIProjectClient(
+            with (
+                DefaultAzureCredential() as credential,
+                AIProjectClient(
                     endpoint=self._config.foundry_project_endpoint,
                     credential=credential,
-                ) as client:
-                    responses_client = client.get_openai_client()
-                    response = responses_client.responses.create(
-                        model=self._config.foundry_deployment_name,
-                        input=prompt,
-                    )
+                ) as client,
+            ):
+                responses_client = client.get_openai_client()
+                response = responses_client.responses.create(
+                    model=self._config.foundry_deployment_name,
+                    input=prompt,
+                )
         except Exception as exc:
             if isinstance(exc, FoundryConfigurationError):
                 raise

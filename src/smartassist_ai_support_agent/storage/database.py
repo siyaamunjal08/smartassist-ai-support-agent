@@ -6,7 +6,7 @@ import sqlite3
 from pathlib import Path
 from typing import Final
 
-from smartassist_ai_support_agent.config import load_config
+from smartassist_ai_support_agent.config import ConfigurationError, load_config
 
 DEFAULT_SQLITE_PATH: Final[str] = "./data/smartassist.db"
 
@@ -93,7 +93,7 @@ def resolve_sqlite_path(sqlite_path: str | None = None) -> str:
         return sqlite_path
     try:
         return load_config().sqlite_path
-    except Exception:
+    except ConfigurationError:
         return DEFAULT_SQLITE_PATH
 
 

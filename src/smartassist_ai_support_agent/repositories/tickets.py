@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from smartassist_ai_support_agent.repositories.base import SQLiteRepository
@@ -85,12 +85,14 @@ class TicketRepository(SQLiteRepository):
         if status not in _ALLOWED_STATUSES:
             raise ValueError(f"Unsupported ticket status: {status}")
 
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         ticket_id = str(uuid4())
         with self.connection() as connection:
             demo_user_row = _lookup_user(connection, demo_user_id)
             conversation_row = _lookup_conversation(connection, conversation_id)
-            _validate_ownership(demo_user_id, conversation_id, demo_user_row, conversation_row)
+            _validate_ownership(
+                demo_user_id, conversation_id, demo_user_row, conversation_row
+            )
             duplicate = _find_duplicate_ticket(
                 connection,
                 subject,
@@ -137,7 +139,7 @@ class TicketRepository(SQLiteRepository):
 
     def update_ticket_status(self, ticket_id: str, new_status: str) -> None:
         new_status = _normalize_status(new_status)
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self.connection() as connection:
             row = connection.execute(
                 "SELECT status FROM tickets WHERE id = ?",
@@ -147,7 +149,9 @@ class TicketRepository(SQLiteRepository):
                 raise ValueError(f"Unknown ticket_id: {ticket_id}")
             current_status = row["status"]
             if new_status not in _ALLOWED_TRANSITIONS[current_status]:
-                raise ValueError(f"Invalid status transition: {current_status} -> {new_status}")
+                raise ValueError(
+                    f"Invalid status transition: {current_status} -> {new_status}"
+                )
             connection.execute(
                 "UPDATE tickets SET status = ?, updated_at = ? WHERE id = ?",
                 (new_status, now, ticket_id),
@@ -188,7 +192,9 @@ def _normalize_status(status: str) -> str:
 def _lookup_user(connection, user_id: str | None):
     if user_id is None:
         return None
-    row = connection.execute("SELECT id FROM demo_users WHERE id = ?", (user_id,)).fetchone()
+    row = connection.execute(
+        "SELECT id FROM demo_users WHERE id = ?", (user_id,)
+    ).fetchone()
     if row is None:
         raise ValueError(f"Unknown demo_user_id: {user_id}")
     return row
@@ -206,14 +212,27 @@ def _lookup_conversation(connection, conversation_id: str | None):
     return row
 
 
-def _validate_ownership(demo_user_id, conversation_id, demo_user_row, conversation_row) -> None:
-    if demo_user_id is not None and conversation_row is not None and conversation_row["user_id"] != demo_user_id:
+def _validate_ownership(
+    demo_user_id, conversation_id, demo_user_row, conversation_row
+) -> None:
+    if (
+        demo_user_id is not None
+        and conversation_row is not None
+        and conversation_row["user_id"] != demo_user_id
+    ):
         raise ValueError("demo_user_id must own the supplied conversation_id")
-    if conversation_id is not None and demo_user_row is not None and conversation_row is not None and conversation_row["user_id"] != demo_user_id:
+    if (
+        conversation_id is not None
+        and demo_user_row is not None
+        and conversation_row is not None
+        and conversation_row["user_id"] != demo_user_id
+    ):
         raise ValueError("demo_user_id must own the supplied conversation_id")
 
 
-def _find_duplicate_ticket(connection, subject, description, category, demo_user_id, conversation_id):
+def _find_duplicate_ticket(
+    connection, subject, description, category, demo_user_id, conversation_id
+):
     return connection.execute(
         """
         SELECT id
