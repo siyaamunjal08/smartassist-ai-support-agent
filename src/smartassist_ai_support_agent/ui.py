@@ -36,7 +36,7 @@ def _inject_styles() -> None:
         .stApp { background: linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%); }
         .hero, .panel { background: rgba(255,255,255,0.92); border: 1px solid #dbe4ff; box-shadow: 0 10px 30px rgba(15,23,42,0.06); }
         .hero { display:flex; justify-content:space-between; gap:1rem; padding:1.25rem 1.5rem; border-radius:1rem; margin-bottom:1rem; }
-        .hero h1 { font-size:2rem; margin:0.1rem 0 0.35rem; }
+        .hero h1 { color:#0f172a; font-size:2rem; font-weight:800; line-height:1.2; margin:0.1rem 0 0.35rem; }
         .hero p { color:#475569; margin:0; max-width:68ch; }
         .eyebrow { text-transform:uppercase; letter-spacing:0.12em; font-size:0.78rem; color:#4f46e5; font-weight:700; }
         .status-chip { align-self:flex-start; padding:0.5rem 0.75rem; border-radius:999px; background:#eef2ff; color:#3730a3; font-weight:600; }
