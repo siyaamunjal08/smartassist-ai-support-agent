@@ -236,7 +236,6 @@ def test_ticket_creation_uses_explicit_consent() -> None:
                     )
                 ]
             ),
-            FakeResponse(output_text="Ticket created."),
         ]
     )
     ticket_service = FakeTicketService()
@@ -250,6 +249,8 @@ def test_ticket_creation_uses_explicit_consent() -> None:
 
     assert ticket_service.created[0]["category"] == "billing"
     assert result.ticket_id == "ticket-123"
+    assert result.answer == "Ticket ticket-123 has been created and is currently open."
+    assert len(responses.calls) == 1
 
 
 def test_status_lookup_uses_safe_summary_only() -> None:
