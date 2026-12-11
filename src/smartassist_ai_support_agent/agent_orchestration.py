@@ -174,7 +174,14 @@ class GroundedAgent:
                     tool_calls.append(
                         {"name": name, "arguments": arguments, "ticket_id": ticket_id}
                     )
-                    continue
+                    return AgentGroundedResponse(
+                        answer=f"Ticket {ticket_id} has been created and is currently open.",
+                        citations=citations,
+                        tool_calls=tool_calls,
+                        abstained=False,
+                        ticket_id=ticket_id,
+                        escalation_requested=escalation_requested,
+                    )
                 if name == "get_ticket_status":
                     request = TicketStatusRequest.model_validate(arguments)
                     summary = self.ticket_service.get_ticket_status_summary(
