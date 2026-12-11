@@ -20,9 +20,7 @@ def main() -> None:
     client = ApiClient(_api_base_url())
     _status_badge(client)
     _sidebar(client)
-    if st.button("New chat / reset", use_container_width=True):
-        _reset_chat()
-        st.rerun()
+    st.button("New chat / reset", use_container_width=True, on_click=_reset_chat)
     _render_history()
     prompt = st.chat_input("Ask about billing, account access, or product help…")
     if prompt:
@@ -33,10 +31,12 @@ def _inject_styles() -> None:
     st.markdown(
         """
         <style>
-        .stApp { background: linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%); }
+        .stApp, [data-testid="stAppViewContainer"] { background: linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%); }
+        [data-testid="stSidebar"], [data-testid="stSidebar"] > div { background:#f8fafc !important; color:#0f172a !important; }
+        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"], [data-testid="stSidebar"] label, [data-testid="stSidebar"] p, [data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 { color:#0f172a !important; }
         .hero, .panel { background: rgba(255,255,255,0.92); border: 1px solid #dbe4ff; box-shadow: 0 10px 30px rgba(15,23,42,0.06); }
         .hero { display:flex; justify-content:space-between; gap:1rem; padding:1.25rem 1.5rem; border-radius:1rem; margin-bottom:1rem; }
-        .hero h1 { color:#0f172a; font-size:2rem; font-weight:800; line-height:1.2; margin:0.1rem 0 0.35rem; }
+        .hero h1, div[data-testid="stMarkdownContainer"] .hero h1 { color:#0f172a !important; font-size:2rem; font-weight:800; line-height:1.2; margin:0.1rem 0 0.35rem; }
         .hero p { color:#475569; margin:0; max-width:68ch; }
         .eyebrow { text-transform:uppercase; letter-spacing:0.12em; font-size:0.78rem; color:#4f46e5; font-weight:700; }
         .status-chip { align-self:flex-start; padding:0.5rem 0.75rem; border-radius:999px; background:#eef2ff; color:#3730a3; font-weight:600; }
@@ -78,9 +78,7 @@ def _sidebar(client: ApiClient) -> None:
             )
             st.session_state.escalation_consumed = False
             st.rerun()
-        if cols[1].button("Reset", use_container_width=True):
-            _reset_chat()
-            st.rerun()
+        cols[1].button("Reset", use_container_width=True, on_click=_reset_chat)
         st.caption("Conversation ID is stable in session state and can be copied here.")
         st.divider()
         st.subheader("Ticket controls")
@@ -230,6 +228,7 @@ def _api_base_url() -> str:
 
 def _reset_chat() -> None:
     st.session_state.conversation_id = None
+    st.session_state.conversation_id_input = ""
     st.session_state.messages = []
     st.session_state.ticket_intent = False
     st.session_state.ticket_consent = False
