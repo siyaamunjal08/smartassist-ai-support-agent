@@ -73,8 +73,10 @@ def create_app(
             )
         else:
             conversation_id = request.conversation_id
-            if conversations.get_conversation(conversation_id) is None:
+            conversation = conversations.get_conversation(conversation_id)
+            if conversation is None:
                 raise HTTPException(status_code=404, detail="conversation not found")
+            user_id = conversation["user_id"]
 
         stored_history = messages.list_messages(conversation_id)[-6:]
         history = [
@@ -91,6 +93,8 @@ def create_app(
                 ticket_intent=request.ticket_intent,
                 ticket_consent=request.ticket_consent,
                 history=history,
+                conversation_id=conversation_id,
+                demo_user_id=user_id,
             )
         except Exception as exc:
             raise HTTPException(

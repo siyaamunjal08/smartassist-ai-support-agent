@@ -24,7 +24,12 @@ class ApiClient:
     session: requests.Session | None = None
 
     def post_chat(self, payload: ChatRequest) -> dict[str, Any]:
-        return self._request_json("POST", "/api/v1/chat", json=payload.model_dump())
+        return self._request_json(
+            "POST",
+            "/api/v1/chat",
+            json=payload.model_dump(),
+            timeout=(self.timeout_seconds, 90),
+        )
 
     def get_ticket(self, ticket_id: str) -> dict[str, Any]:
         return self._request_json("GET", f"/api/v1/tickets/{quote(ticket_id, safe='')}")
@@ -53,7 +58,7 @@ class ApiClient:
             response = (self.session or requests).request(
                 method,
                 self._url(path),
-                timeout=self.timeout_seconds,
+                timeout=kwargs.pop("timeout", self.timeout_seconds),
                 **kwargs,
             )
             response.raise_for_status()

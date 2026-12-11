@@ -53,12 +53,17 @@ class GroundedAgent:
         ticket_intent: bool = False,
         ticket_consent: bool = False,
         history: list[dict[str, Any]] | None = None,
+        *,
+        conversation_id: str | None = None,
+        demo_user_id: str | None = None,
     ) -> AgentGroundedResponse:
         return self._run(
             question,
             ticket_intent=ticket_intent,
             ticket_consent=ticket_consent,
             history=history or [],
+            conversation_id=conversation_id,
+            demo_user_id=demo_user_id,
         )
 
     def _run(
@@ -67,9 +72,21 @@ class GroundedAgent:
         ticket_intent: bool,
         ticket_consent: bool,
         history: list[dict[str, Any]],
+        conversation_id: str | None,
+        demo_user_id: str | None,
     ) -> AgentGroundedResponse:
         messages: list[dict[str, Any]] = [
-            {"type": "message", "role": "system", "content": _SYSTEM_PROMPT},
+            {
+                "type": "message",
+                "role": "system",
+                "content": _SYSTEM_PROMPT
+                + (
+                    " The user has selected ticket creation and consented in the UI. "
+                    "Once the issue is clear, create the ticket without asking for IDs or consent again."
+                    if ticket_intent and ticket_consent
+                    else ""
+                ),
+            },
             *[{"type": "message", **message} for message in history],
             {"type": "message", "role": "user", "content": question},
         ]
@@ -163,8 +180,8 @@ class GroundedAgent:
                         subject=request.subject,
                         description=request.description,
                         category=request.category,
-                        demo_user_id=request.demo_user_id,
-                        conversation_id=request.conversation_id,
+                        demo_user_id=demo_user_id,
+                        conversation_id=conversation_id,
                     )
                     messages.append(
                         _function_call_output(
@@ -328,7 +345,8 @@ _SEARCH_KNOWLEDGE_TOOL = {
 _CREATE_TICKET_TOOL = {
     "type": "function",
     "name": "create_ticket",
-    "description": "Create a support ticket after explicit user consent.",
+    "description": "Create a support ticket with a subject and description after consent. "
+    "Order numbers, email addresses, and account IDs are optional and should not be requested.",
     "parameters": {
         "type": "object",
         "properties": {
@@ -338,8 +356,6 @@ _CREATE_TICKET_TOOL = {
                 "type": "string",
                 "enum": ["technical", "billing", "account", "other"],
             },
-            "demo_user_id": {"type": "string"},
-            "conversation_id": {"type": "string"},
             "consent": {"type": "boolean"},
         },
         "required": ["subject", "description", "consent"],

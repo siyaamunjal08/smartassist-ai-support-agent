@@ -244,10 +244,16 @@ def test_ticket_creation_uses_explicit_consent() -> None:
     )
 
     result = agent.answer(
-        "Please create a ticket", ticket_intent=True, ticket_consent=True
+        "Please create a ticket",
+        ticket_intent=True,
+        ticket_consent=True,
+        demo_user_id="actual-user",
+        conversation_id="actual-conversation",
     )
 
     assert ticket_service.created[0]["category"] == "billing"
+    assert ticket_service.created[0]["demo_user_id"] == "actual-user"
+    assert ticket_service.created[0]["conversation_id"] == "actual-conversation"
     assert result.ticket_id == "ticket-123"
     assert result.answer == "Ticket ticket-123 has been created and is currently open."
     assert len(responses.calls) == 1
