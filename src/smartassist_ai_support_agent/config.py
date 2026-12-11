@@ -31,7 +31,9 @@ def load_config() -> AppConfig:
         if not value
     ]
     if missing:
-        raise ConfigurationError("Missing required configuration: " + ", ".join(missing))
+        raise ConfigurationError(
+            "Missing required configuration: " + ", ".join(missing)
+        )
 
     return AppConfig(
         foundry_project_endpoint=endpoint,

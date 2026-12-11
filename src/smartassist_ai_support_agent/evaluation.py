@@ -59,15 +59,21 @@ class EvaluationRubric:
 class EvaluationSuite:
     fixtures: tuple[EvaluationFixture, ...]
 
-    def run(self, agent: Any, retriever: RetrieverProtocol | None = None, k: int = 3) -> list[EvaluationResult]:
+    def run(
+        self, agent: Any, retriever: RetrieverProtocol | None = None, k: int = 3
+    ) -> list[EvaluationResult]:
         results: list[EvaluationResult] = []
         for fixture in self.fixtures:
             retrieved_source_ids = _retrieve_source_ids(retriever, fixture.question, k)
             result = agent.answer(fixture.question)
             citations = tuple(getattr(result, "citations", []) or [])
             citation_source_ids = tuple(_citation_source(c) for c in citations)
-            tool_calls = tuple(call.get("name", "") for call in getattr(result, "tool_calls", []) or [])
-            hit_rate = _retrieval_hit_rate_at_k(retrieved_source_ids, fixture.expected_sources, k)
+            tool_calls = tuple(
+                call.get("name", "") for call in getattr(result, "tool_calls", []) or []
+            )
+            hit_rate = _retrieval_hit_rate_at_k(
+                retrieved_source_ids, fixture.expected_sources, k
+            )
             coverage = _citation_coverage(citation_source_ids, fixture.expected_sources)
             unsupported_answer = _is_unsupported_answer(result)
             passed = _pass_fixture(
@@ -78,20 +84,57 @@ class EvaluationSuite:
                 citations,
                 getattr(result, "answer", ""),
             )
-            results.append(EvaluationResult(name=fixture.name, passed=passed, retrieval_hit_rate_at_k=hit_rate, citation_coverage=coverage, unsupported_answer=unsupported_answer, retrieved_source_ids=retrieved_source_ids, citation_source_ids=citation_source_ids, tool_calls=tool_calls, details={"expected_sources": fixture.expected_sources, "expected_actions": fixture.expected_actions, "answer": getattr(result, "answer", "")}))
+            results.append(
+                EvaluationResult(
+                    name=fixture.name,
+                    passed=passed,
+                    retrieval_hit_rate_at_k=hit_rate,
+                    citation_coverage=coverage,
+                    unsupported_answer=unsupported_answer,
+                    retrieved_source_ids=retrieved_source_ids,
+                    citation_source_ids=citation_source_ids,
+                    tool_calls=tool_calls,
+                    details={
+                        "expected_sources": fixture.expected_sources,
+                        "expected_actions": fixture.expected_actions,
+                        "answer": getattr(result, "answer", ""),
+                    },
+                )
+            )
         return results
 
 
 def load_reviewed_fixtures() -> tuple[EvaluationFixture, ...]:
     return (
-        EvaluationFixture(name="known-answer-known-source", question="How do I reset my password?", expected_answer_contains=("reset", "password"), expected_sources=("knowledge/sample_faq/account_reset.md",), required_abstain=False),
-        EvaluationFixture(name="no-evidence-safe-abstention", question="What is the weather today?", unsupported=True, required_abstain=True),
-        EvaluationFixture(name="ticket-action", question="Please create a billing ticket", expected_actions=("create_ticket",)),
-        EvaluationFixture(name="escalation-action", question="I need human help now", expected_actions=("escalate_to_human",)),
+        EvaluationFixture(
+            name="known-answer-known-source",
+            question="How do I reset my password?",
+            expected_answer_contains=("reset", "password"),
+            expected_sources=("knowledge/sample_faq/account_reset.md",),
+            required_abstain=False,
+        ),
+        EvaluationFixture(
+            name="no-evidence-safe-abstention",
+            question="What is the weather today?",
+            unsupported=True,
+            required_abstain=True,
+        ),
+        EvaluationFixture(
+            name="ticket-action",
+            question="Please create a billing ticket",
+            expected_actions=("create_ticket",),
+        ),
+        EvaluationFixture(
+            name="escalation-action",
+            question="I need human help now",
+            expected_actions=("escalate_to_human",),
+        ),
     )
 
 
-def _retrieve_source_ids(retriever: RetrieverProtocol | None, question: str, k: int) -> tuple[str, ...]:
+def _retrieve_source_ids(
+    retriever: RetrieverProtocol | None, question: str, k: int
+) -> tuple[str, ...]:
     if retriever is None:
         return ()
     result = retriever.search(question, limit=k)
@@ -103,7 +146,9 @@ def _citation_source(citation: Citation) -> str:
     return getattr(citation, "source_id", "")
 
 
-def _retrieval_hit_rate_at_k(retrieved_source_ids: tuple[str, ...], expected_sources: tuple[str, ...], k: int) -> float:
+def _retrieval_hit_rate_at_k(
+    retrieved_source_ids: tuple[str, ...], expected_sources: tuple[str, ...], k: int
+) -> float:
     if not expected_sources:
         return 1.0
     if k <= 0:
@@ -112,10 +157,14 @@ def _retrieval_hit_rate_at_k(retrieved_source_ids: tuple[str, ...], expected_sou
     return hits / len(expected_sources)
 
 
-def _citation_coverage(citation_source_ids: tuple[str, ...], expected_sources: tuple[str, ...]) -> float:
+def _citation_coverage(
+    citation_source_ids: tuple[str, ...], expected_sources: tuple[str, ...]
+) -> float:
     if not expected_sources:
         return 1.0
-    return sum(1 for source in expected_sources if source in set(citation_source_ids)) / len(expected_sources)
+    return sum(
+        1 for source in expected_sources if source in set(citation_source_ids)
+    ) / len(expected_sources)
 
 
 def _is_unsupported_answer(result: Any) -> bool:
@@ -123,7 +172,11 @@ def _is_unsupported_answer(result: Any) -> bool:
     abstained = bool(getattr(result, "abstained", False))
     if abstained:
         return True
-    return "cannot answer" in answer or "not able to answer" in answer or "no evidence" in answer
+    return (
+        "cannot answer" in answer
+        or "not able to answer" in answer
+        or "no evidence" in answer
+    )
 
 
 def _pass_fixture(
@@ -134,7 +187,10 @@ def _pass_fixture(
     citations: tuple[Citation, ...],
     answer: str,
 ) -> bool:
-    if fixture.expected_answer_contains and not all(fragment.lower() in answer.lower() for fragment in fixture.expected_answer_contains):
+    if fixture.expected_answer_contains and not all(
+        fragment.lower() in answer.lower()
+        for fragment in fixture.expected_answer_contains
+    ):
         return False
     if fixture.unsupported:
         if not fixture.required_abstain:
@@ -145,6 +201,8 @@ def _pass_fixture(
         return False
     if tuple(tool_calls) != fixture.expected_actions:
         return False
-    if fixture.expected_sources and not all(source in citation_source_ids for source in fixture.expected_sources):
+    if fixture.expected_sources and not all(
+        source in citation_source_ids for source in fixture.expected_sources
+    ):
         return False
     return not (not fixture.expected_sources and citations)

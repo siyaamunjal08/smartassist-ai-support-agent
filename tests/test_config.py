@@ -13,7 +13,9 @@ def test_load_config_requires_foundry_values(monkeypatch: pytest.MonkeyPatch) ->
         load_config()
 
 
-def test_load_config_rejects_placeholder_values(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_load_config_rejects_placeholder_values(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("FOUNDRY_PROJECT_ENDPOINT", "   ")
     monkeypatch.setenv("FOUNDRY_DEPLOYMENT_NAME", "deployment-a")
 

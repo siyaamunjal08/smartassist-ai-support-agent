@@ -54,7 +54,11 @@ class FakeTicketService:
 
     def get_ticket_status_summary(self, ticket_id: str):
         self.summaries.append(ticket_id)
-        return {"ticket_id": ticket_id, "status": "open", "summary": "Ticket ticket-123 is currently open."}
+        return {
+            "ticket_id": ticket_id,
+            "status": "open",
+            "summary": "Ticket ticket-123 is currently open.",
+        }
 
 
 class FakeEscalationQueue:
@@ -62,24 +66,35 @@ class FakeEscalationQueue:
         self.records = []
 
     def record_escalation(self, **kwargs):
-        record = {"escalation_id": f"esc-{len(self.records)+1}", "status": "pending_review", "created_at": "2026-01-01T00:00:00Z", **kwargs}
+        record = {
+            "escalation_id": f"esc-{len(self.records) + 1}",
+            "status": "pending_review",
+            "created_at": "2026-01-01T00:00:00Z",
+            **kwargs,
+        }
         self.records.append(record)
         return type("Record", (), record)()
 
 
 def test_tool_call_then_final_answer_with_citations() -> None:
-    responses = FakeResponsesClient([
-        FakeResponse(output=[FakeFunctionCall(arguments='{"question":"password reset"}')]),
-        FakeResponse(output_text="Use the reset link."),
-    ])
-    retriever = FakeRetriever([
-        SearchKnowledgePassage(
-            title="Account Reset Help",
-            source_path="knowledge/sample_faq/account_reset.md",
-            section="Password reset",
-            passage='Use the "Forgot password" link.',
-        )
-    ])
+    responses = FakeResponsesClient(
+        [
+            FakeResponse(
+                output=[FakeFunctionCall(arguments='{"question":"password reset"}')]
+            ),
+            FakeResponse(output_text="Use the reset link."),
+        ]
+    )
+    retriever = FakeRetriever(
+        [
+            SearchKnowledgePassage(
+                title="Account Reset Help",
+                source_path="knowledge/sample_faq/account_reset.md",
+                section="Password reset",
+                passage='Use the "Forgot password" link.',
+            )
+        ]
+    )
     agent = GroundedAgent(responses, retriever, model="demo")
 
     result = agent.answer("How do I reset my password?")
@@ -92,10 +107,16 @@ def test_tool_call_then_final_answer_with_citations() -> None:
 
 
 def test_no_evidence_abstains() -> None:
-    responses = FakeResponsesClient([
-        FakeResponse(output=[FakeFunctionCall(arguments='{"question":"weather forecast"}')]),
-        FakeResponse(output_text="I can’t answer confidently from the available knowledge."),
-    ])
+    responses = FakeResponsesClient(
+        [
+            FakeResponse(
+                output=[FakeFunctionCall(arguments='{"question":"weather forecast"}')]
+            ),
+            FakeResponse(
+                output_text="I can’t answer confidently from the available knowledge."
+            ),
+        ]
+    )
     retriever = FakeRetriever([], "No indexed support document matched the question.")
     agent = GroundedAgent(responses, retriever, model="demo")
 
@@ -107,7 +128,9 @@ def test_no_evidence_abstains() -> None:
 
 
 def test_malformed_arguments_are_rejected() -> None:
-    responses = FakeResponsesClient([FakeResponse(output=[FakeFunctionCall(arguments="not-json")])])
+    responses = FakeResponsesClient(
+        [FakeResponse(output=[FakeFunctionCall(arguments="not-json")])]
+    )
     agent = GroundedAgent(responses, FakeRetriever(), model="demo")
 
     with pytest.raises(ValueError, match="valid JSON"):
@@ -115,9 +138,17 @@ def test_malformed_arguments_are_rejected() -> None:
 
 
 def test_unknown_tool_is_rejected() -> None:
-    responses = FakeResponsesClient([
-        FakeResponse(output=[FakeFunctionCall(name="delete_everything", arguments='{"question":"x"}')])
-    ])
+    responses = FakeResponsesClient(
+        [
+            FakeResponse(
+                output=[
+                    FakeFunctionCall(
+                        name="delete_everything", arguments='{"question":"x"}'
+                    )
+                ]
+            )
+        ]
+    )
     agent = GroundedAgent(responses, FakeRetriever(), model="demo")
 
     result = agent.answer("Help")
@@ -126,13 +157,33 @@ def test_unknown_tool_is_rejected() -> None:
 
 
 def test_tool_call_limit_returns_safe_abstention() -> None:
-    responses = FakeResponsesClient([
-        FakeResponse(output=[FakeFunctionCall(call_id="1", arguments='{"question":"a"}')]),
-        FakeResponse(output=[FakeFunctionCall(call_id="2", arguments='{"question":"b"}')]),
-        FakeResponse(output=[FakeFunctionCall(call_id="3", arguments='{"question":"c"}')]),
-        FakeResponse(output=[FakeFunctionCall(call_id="4", arguments='{"question":"d"}')]),
-    ])
-    agent = GroundedAgent(responses, FakeRetriever([SearchKnowledgePassage(title="t", source_path="s", section="sec", passage="p")]), model="demo")
+    responses = FakeResponsesClient(
+        [
+            FakeResponse(
+                output=[FakeFunctionCall(call_id="1", arguments='{"question":"a"}')]
+            ),
+            FakeResponse(
+                output=[FakeFunctionCall(call_id="2", arguments='{"question":"b"}')]
+            ),
+            FakeResponse(
+                output=[FakeFunctionCall(call_id="3", arguments='{"question":"c"}')]
+            ),
+            FakeResponse(
+                output=[FakeFunctionCall(call_id="4", arguments='{"question":"d"}')]
+            ),
+        ]
+    )
+    agent = GroundedAgent(
+        responses,
+        FakeRetriever(
+            [
+                SearchKnowledgePassage(
+                    title="t", source_path="s", section="sec", passage="p"
+                )
+            ]
+        ),
+        model="demo",
+    )
 
     result = agent.answer("Loop")
 
@@ -141,9 +192,22 @@ def test_tool_call_limit_returns_safe_abstention() -> None:
 
 
 def test_ticket_creation_requires_consent() -> None:
-    responses = FakeResponsesClient([FakeResponse(output=[FakeFunctionCall(name="create_ticket", arguments='{"subject":"Need help","description":"Broken","consent":false}')])])
+    responses = FakeResponsesClient(
+        [
+            FakeResponse(
+                output=[
+                    FakeFunctionCall(
+                        name="create_ticket",
+                        arguments='{"subject":"Need help","description":"Broken","consent":false}',
+                    )
+                ]
+            )
+        ]
+    )
     ticket_service = FakeTicketService()
-    agent = GroundedAgent(responses, FakeRetriever(), ticket_service=ticket_service, model="demo")
+    agent = GroundedAgent(
+        responses, FakeRetriever(), ticket_service=ticket_service, model="demo"
+    )
 
     result = agent.answer("Create a ticket")
 
@@ -153,26 +217,49 @@ def test_ticket_creation_requires_consent() -> None:
 
 
 def test_ticket_creation_uses_explicit_consent() -> None:
-    responses = FakeResponsesClient([
-        FakeResponse(output=[FakeFunctionCall(name="create_ticket", arguments='{"subject":"Need help","description":"Broken","category":"billing","consent":true,"conversation_id":"conv-1"}')]),
-        FakeResponse(output_text="Ticket created."),
-    ])
+    responses = FakeResponsesClient(
+        [
+            FakeResponse(
+                output=[
+                    FakeFunctionCall(
+                        name="create_ticket",
+                        arguments='{"subject":"Need help","description":"Broken","category":"billing","consent":true,"conversation_id":"conv-1"}',
+                    )
+                ]
+            ),
+            FakeResponse(output_text="Ticket created."),
+        ]
+    )
     ticket_service = FakeTicketService()
-    agent = GroundedAgent(responses, FakeRetriever(), ticket_service=ticket_service, model="demo")
+    agent = GroundedAgent(
+        responses, FakeRetriever(), ticket_service=ticket_service, model="demo"
+    )
 
-    result = agent.answer("Please create a ticket", ticket_intent=True, ticket_consent=True)
+    result = agent.answer(
+        "Please create a ticket", ticket_intent=True, ticket_consent=True
+    )
 
     assert ticket_service.created[0]["category"] == "billing"
     assert result.ticket_id == "ticket-123"
 
 
 def test_status_lookup_uses_safe_summary_only() -> None:
-    responses = FakeResponsesClient([
-        FakeResponse(output=[FakeFunctionCall(name="get_ticket_status", arguments='{"ticket_id":"ticket-123"}')]),
-        FakeResponse(output_text="Your ticket is open."),
-    ])
+    responses = FakeResponsesClient(
+        [
+            FakeResponse(
+                output=[
+                    FakeFunctionCall(
+                        name="get_ticket_status", arguments='{"ticket_id":"ticket-123"}'
+                    )
+                ]
+            ),
+            FakeResponse(output_text="Your ticket is open."),
+        ]
+    )
     ticket_service = FakeTicketService()
-    agent = GroundedAgent(responses, FakeRetriever(), ticket_service=ticket_service, model="demo")
+    agent = GroundedAgent(
+        responses, FakeRetriever(), ticket_service=ticket_service, model="demo"
+    )
 
     result = agent.answer("What is my ticket status?")
 
@@ -181,12 +268,26 @@ def test_status_lookup_uses_safe_summary_only() -> None:
 
 
 def test_escalation_records_queue_entry_and_no_false_contact_claim() -> None:
-    responses = FakeResponsesClient([
-        FakeResponse(output=[FakeFunctionCall(name="escalate_to_human", arguments='{"conversation_id":"conv-1","reason":"Missing evidence","trigger":"missing_evidence"}')]),
-        FakeResponse(output_text="Your case is pending human review."),
-    ])
+    responses = FakeResponsesClient(
+        [
+            FakeResponse(
+                output=[
+                    FakeFunctionCall(
+                        name="escalate_to_human",
+                        arguments='{"conversation_id":"conv-1","reason":"Missing evidence","trigger":"missing_evidence"}',
+                    )
+                ]
+            ),
+            FakeResponse(output_text="Your case is pending human review."),
+        ]
+    )
     queue = FakeEscalationQueue()
-    agent = GroundedAgent(responses, FakeRetriever([], "No indexed support document matched the question."), escalation_queue=queue, model="demo")
+    agent = GroundedAgent(
+        responses,
+        FakeRetriever([], "No indexed support document matched the question."),
+        escalation_queue=queue,
+        model="demo",
+    )
 
     result = agent.answer("Need help but no evidence")
 

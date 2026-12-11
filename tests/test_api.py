@@ -36,7 +36,9 @@ class FakeAgentFactory:
 
 
 def test_health_endpoint_returns_ok():
-    client = TestClient(create_app(agent_factory=FakeAgentFactory(FakeAgent()), sqlite_path=":memory:"))
+    client = TestClient(
+        create_app(agent_factory=FakeAgentFactory(FakeAgent()), sqlite_path=":memory:")
+    )
     response = client.get("/api/v1/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}

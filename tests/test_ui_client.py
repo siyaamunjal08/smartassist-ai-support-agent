@@ -60,14 +60,23 @@ def test_post_chat_uses_base_url_and_payload():
 
 
 def test_ticket_lookup_encodes_identifier():
-    session = FakeSession(FakeResponse({"ticket_id": "abc", "status": "open", "summary": "ok"}))
+    session = FakeSession(
+        FakeResponse({"ticket_id": "abc", "status": "open", "summary": "ok"})
+    )
     client = ApiClient("http://local", session=session)
     client.get_ticket("a/b c")
     assert session.calls[0][1].endswith("/a%2Fb%20c")
 
 
 def test_ticket_lookup_404_preserves_only_status_code():
-    session = FakeSession(FakeResponse({"detail": "missing secret"}, status_code=404, text="missing secret", raise_http_error=True))
+    session = FakeSession(
+        FakeResponse(
+            {"detail": "missing secret"},
+            status_code=404,
+            text="missing secret",
+            raise_http_error=True,
+        )
+    )
     client = ApiClient("http://local", session=session)
     with pytest.raises(ApiClientError) as excinfo:
         client.get_ticket("missing")
@@ -96,7 +105,14 @@ def test_non_object_json_is_rejected():
 
 
 def test_http_500_body_is_sanitized():
-    session = FakeSession(FakeResponse({"detail": "secret body"}, status_code=500, text="secret body", raise_http_error=True))
+    session = FakeSession(
+        FakeResponse(
+            {"detail": "secret body"},
+            status_code=500,
+            text="secret body",
+            raise_http_error=True,
+        )
+    )
     client = ApiClient("http://local", session=session)
     with pytest.raises(ApiClientError) as excinfo:
         client.get_health()

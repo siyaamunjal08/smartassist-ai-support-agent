@@ -33,11 +33,15 @@ def create_app(
 ) -> FastAPI:
     app = FastAPI()
     app.state.sqlite_path = sqlite_path or load_config().sqlite_path
-    app.state.agent_factory = agent_factory or _default_agent_factory(app.state.sqlite_path)
+    app.state.agent_factory = agent_factory or _default_agent_factory(
+        app.state.sqlite_path
+    )
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(_: Request, __: RequestValidationError):
-        return JSONResponse(status_code=422, content={"detail": "Invalid request body."})
+        return JSONResponse(
+            status_code=422, content={"detail": "Invalid request body."}
+        )
 
     @app.exception_handler(HTTPException)
     async def _http_exc(_: Request, exc: HTTPException):
@@ -45,7 +49,10 @@ def create_app(
 
     @app.exception_handler(Exception)
     async def _generic_error(_: Request, __: Exception):
-        return JSONResponse(status_code=503, content={"detail": "The service is temporarily unavailable."})
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "The service is temporarily unavailable."},
+        )
 
     @app.get("/api/v1/health")
     def health() -> dict[str, str]:
@@ -61,7 +68,9 @@ def create_app(
 
         if request.conversation_id is None:
             user_id = _ensure_demo_user(users)
-            conversation_id = conversations.create_conversation(user_id, "SmartAssist chat")
+            conversation_id = conversations.create_conversation(
+                user_id, "SmartAssist chat"
+            )
         else:
             conversation_id = request.conversation_id
             if conversations.get_conversation(conversation_id) is None:
@@ -84,11 +93,15 @@ def create_app(
                 history=history,
             )
         except Exception as exc:
-            raise HTTPException(status_code=503, detail="The service is temporarily unavailable.") from exc
+            raise HTTPException(
+                status_code=503, detail="The service is temporarily unavailable."
+            ) from exc
 
         next_seq = (stored_history[-1]["sequence_number"] if stored_history else 0) + 1
         messages.create_message(conversation_id, "user", user_msg, next_seq)
-        messages.create_message(conversation_id, "assistant", result.answer, next_seq + 1)
+        messages.create_message(
+            conversation_id, "assistant", result.answer, next_seq + 1
+        )
 
         escalation_id = result.escalation_id
         escalation_status = result.escalation_status
@@ -114,7 +127,9 @@ def create_app(
     @app.get("/api/v1/tickets/{ticket_id}", response_model=TicketStatusSummary)
     def get_ticket(ticket_id: str) -> TicketStatusSummary:
         try:
-            ticket = TicketRepository(app.state.sqlite_path).get_ticket_status_summary(ticket_id)
+            ticket = TicketRepository(app.state.sqlite_path).get_ticket_status_summary(
+                ticket_id
+            )
         except ValueError:
             raise HTTPException(status_code=404, detail="ticket not found")
         return TicketStatusSummary.model_validate(ticket)

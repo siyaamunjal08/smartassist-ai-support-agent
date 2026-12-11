@@ -56,10 +56,21 @@ def test_generate_text_uses_configured_model(monkeypatch):
     responses_client = FakeResponsesClient(response)
     project_client = FakeProjectClient(responses_client)
     fake_credential = FakeCredential()
-    monkeypatch.setattr("smartassist_ai_support_agent.foundry_client.AIProjectClient", lambda **kwargs: project_client)
-    monkeypatch.setattr("smartassist_ai_support_agent.foundry_client.DefaultAzureCredential", lambda: fake_credential)
+    monkeypatch.setattr(
+        "smartassist_ai_support_agent.foundry_client.AIProjectClient",
+        lambda **kwargs: project_client,
+    )
+    monkeypatch.setattr(
+        "smartassist_ai_support_agent.foundry_client.DefaultAzureCredential",
+        lambda: fake_credential,
+    )
 
-    client = FoundryModelClient(AppConfig(foundry_project_endpoint="https://example", foundry_deployment_name="deployment"))
+    client = FoundryModelClient(
+        AppConfig(
+            foundry_project_endpoint="https://example",
+            foundry_deployment_name="deployment",
+        )
+    )
     result = client.generate_text("prompt")
 
     assert result.text == "hello"
@@ -68,6 +79,11 @@ def test_generate_text_uses_configured_model(monkeypatch):
 
 
 def test_generate_text_rejects_empty_prompt():
-    client = FoundryModelClient(AppConfig(foundry_project_endpoint="https://example", foundry_deployment_name="deployment"))
+    client = FoundryModelClient(
+        AppConfig(
+            foundry_project_endpoint="https://example",
+            foundry_deployment_name="deployment",
+        )
+    )
     with pytest.raises(ValueError, match="must not be empty"):
         client.generate_text("   ")

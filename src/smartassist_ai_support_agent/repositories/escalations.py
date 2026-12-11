@@ -21,7 +21,9 @@ class EscalationQueueRecord:
 
 @dataclass(frozen=True)
 class EscalationQueueRepository(SQLiteRepository):
-    def record_escalation(self, conversation_id: str, ticket_id: str | None, reason: str) -> EscalationQueueRecord:
+    def record_escalation(
+        self, conversation_id: str, ticket_id: str | None, reason: str
+    ) -> EscalationQueueRecord:
         now = datetime.now(UTC).isoformat()
         escalation_id = str(uuid4())
         with self.connection() as connection:
@@ -50,7 +52,15 @@ class EscalationQueueRepository(SQLiteRepository):
                     escalation_id, conversation_id, ticket_id, reason, queue_status, created_at, updated_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
-                (escalation_id, conversation_id, ticket_id, reason, "pending_review", now, now),
+                (
+                    escalation_id,
+                    conversation_id,
+                    ticket_id,
+                    reason,
+                    "pending_review",
+                    now,
+                    now,
+                ),
             )
         return EscalationQueueRecord(
             escalation_id=escalation_id,
